@@ -9,7 +9,7 @@ COPY system_files /system_files
 COPY flatpaks /flatpaks
 
 # Renovate keeps the digest current; the major is bumped by hand.
-FROM quay.io/fedora-ostree-desktops/base-atomic:45@sha256:12f589a788bf0e495be5f7b83ff1c46344963f505ce236de696564ad2027fb04
+FROM quay.io/fedora-ostree-desktops/base-atomic:45@sha256:0f861ecb5eaa63b67c61a332442d55e1750bd20476de895ac3e27224a7d13916
 
 # Identity. CI passes IMAGE_NAME from the repository name, so a copy of this
 # repository publishes under its own name with a matching update reference.
