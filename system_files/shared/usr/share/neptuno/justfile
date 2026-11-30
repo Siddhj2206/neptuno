@@ -66,7 +66,7 @@ verify:
     echo "Verifying ${name}@${digest}"
     # GitHub keeps the owner's capitalisation in the certificate; image names
     # are lowercase, so match case-insensitively.
-    podman run --rm ghcr.io/sigstore/cosign/cosign:v3.1.4@sha256:0f06154836d2de34f887a5c273506d52ca43edaa1d9e53e6510fa78a48f69c2d verify \
+    podman run --rm ghcr.io/sigstore/cosign/cosign:v3.1.6@sha256:7d08ec40d6f6fd9ced81a498c367ee6d4dd90d73218f58a791f78661bdbef769 verify \
         --certificate-identity-regexp "(?i)^https://github\\.com/${vendor}/${repo}/\\.github/workflows/build\\.yml@refs/heads/main\$" \
         --certificate-oidc-issuer https://token.actions.githubusercontent.com \
         "${name}@${digest}" >/dev/null
