@@ -102,7 +102,7 @@ for f in /usr/bin/nxd /usr/libexec/nx/nx-shim /usr/lib/sysusers.d/nx.conf /usr/l
 	/usr/share/polkit-1/actions/org.nx.policy /usr/share/polkit-1/rules.d/50-nx.rules; do
 	[[ -e "${f}" ]] || fail "nx: ${f} is missing"
 done
-for unit in nxd.socket nx-select.service nx-sync.service nx-refresh.timer nx-upgrade.timer; do
+for unit in nxd.socket nx-build.socket nx-select.service nx-sync.service nx-refresh.timer nx-upgrade.timer; do
 	[[ "$(systemctl is-enabled "${unit}" 2>/dev/null)" == enabled ]] || fail "nx: ${unit} is not enabled"
 done
 pass "nx: binaries, units, sysusers, tmpfiles and polkit in place"

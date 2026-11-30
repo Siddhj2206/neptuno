@@ -41,13 +41,14 @@
     },
     {
       "customType": "regex",
-      "description": "Versions pinned in build scripts: `# renovate: datasource=... depName=...` above VAR=value (nx)",
+      "description": "nx's pinned RPM in a COPR section; Packit builds it there from each GitHub release",
       "managerFilePatterns": [
-        "/^build/.+\\.sh$/"
+        "/^build/packages/.+\\.toml$/"
       ],
       "matchStrings": [
-        "# renovate: datasource=(?<datasource>[^\\s]+) depName=(?<depName>[^\\s]+)\\n\\w+=(?<currentValue>[^\\s]+)"
-      ]
+        "# renovate: datasource=(?<datasource>[^\\s]+) depName=(?<depName>[^\\s]+)\\npackages = \\[\"nx-bootc-(?<currentValue>[^\"]+)\"\\]"
+      ],
+      "extractVersionTemplate": "^v(?<version>.+)$"
     },
     {
       "customType": "regex",

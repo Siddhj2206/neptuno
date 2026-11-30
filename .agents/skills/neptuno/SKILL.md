@@ -35,7 +35,8 @@ the reader and `build/scripts/package-lib.sh` holds the `install_*`,
 `remove_*`, `assert_*` and `enable_*` helpers.
 
 Versions float: COPRs prune old builds within weeks, so a pin would break the
-daily build. The CI boot test is the gate (doc/product.md R1).
+daily build. The CI boot test is the gate (doc/product.md R1). The exception is
+`nx-bootc` (below), whose pin Renovate moves.
 
 ## Enablement policy
 
@@ -76,14 +77,15 @@ Enable explicitly, never by applying presets, and never mask.
   includes it can log in by finger and hand `pam_oo7` nothing; apps then
   report their secrets as missing. `/etc/pam.d/greetd` takes auth from
   `password-auth` for that reason; `30-desktop.sh` fails the build if it drifts.
-- **nx lives in its own repo**: nx 1.0 is a tarball per Fedora release and
-  architecture from Siddhj2206/nx, unpacked at `/` by `20-overlay.sh` at
-  `NX_VERSION` (with `--no-overwrite-dir`) and checked against that
-  release's `SHA256SUMS` (Renovate can bump a version but not recompute an
-  asset hash). Its units are declared in `base.toml`. A Fedora rebase needs
-  an nx release for the new Fedora first: nx links the image's libsolv and
-  librpm. Change nx there, tag a release, and let Renovate (or a manual
-  `NX_VERSION` bump) bring it in.
+- **nx lives in its own repo**: Siddhj2206/nx ships `nx-bootc` (Fedora's
+  `nx-libs` claims the name `nx`) in the COPR `siddhj2206/nx`, installed from
+  its section in `base.toml` at the pinned version, where its units are
+  declared too. The RPM's scriptlets apply nx's presets, so a unit nx adds
+  fails the enablement audit until the manifest names it. Change nx there and
+  tag a release; Packit builds it and Renovate bumps the pin. COPR prunes a
+  superseded build after about 14 days, so don't leave that bump open. A
+  Fedora rebase needs nx built for the new Fedora: it links the image's
+  libsolv and librpm.
 - **fish vendor_conf.d order**: fish sources it in name order, and nx's
   tools reach PATH in nx's `nx.fish`. Our defaults are `zz-neptuno.fish`, so
   their `command -q` guards see them; a bats test pins the order.

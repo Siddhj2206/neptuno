@@ -45,4 +45,4 @@ description: >-
 | an app reports its saved secrets missing | the keyring was unlocked by fingerprint, so `pam_oo7` got no password | log in with the password; see PAM in the `neptuno` skill |
 | a system file shows the old image's version after `bootc switch` | ostree kept a locally modified `/etc` file | `sudo ostree admin config-diff`, then restore the file from `/usr/etc` |
 | a Nix-built binary stops starting after `nx clean` | it was linked by Nix's toolchain against a store glibc that was collected | rebuild it |
-| `nx` itself misbehaves | nx is a separate project | fix it in Siddhj2206/nx and bump `NX_VERSION` |
+| `nx` itself misbehaves | nx is a separate project | fix it in Siddhj2206/nx and bump the `nx-bootc` pin in `base.toml` |

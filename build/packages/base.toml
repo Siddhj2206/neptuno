@@ -80,6 +80,13 @@ packages = ["tailscale"]
 ["copr:lilay/topgrade"]
 packages = ["topgrade"]
 
+# nx (doc/product.md 7.1), from its own COPR. Pinned, unlike the other COPR
+# packages: each nx release comes in through a Renovate pull request that
+# builds and boots it. The package is nx-bootc; Fedora's nx-libs claims `nx`.
+["copr:siddhj2206/nx"]
+# renovate: datasource=github-releases depName=Siddhj2206/nx
+packages = ["nx-bootc-1.1.1"]
+
 [services]
 system = [
     "NetworkManager.service",
@@ -109,11 +116,11 @@ system = [
     # left off: rhbz#2525943 reports it failing under SELinux.
     "nix.mount",
     "nix-daemon.service",
-    # nx (20-overlay.sh): nxd on demand, the boot-time generation choice, the
-    # bootc hook and the daily metadata refresh, and the weekly tool upgrade.
+    # nx: the builder and nxd on demand, the boot-time generation choice, the
+    # bootc hook, the daily metadata refresh and the weekly tool upgrade.
     "nxd.socket",
+    "nx-build.socket",
     "nx-select.service",
-    "nx-settle.service",
     "nx-sync.service",
     "nx-refresh.timer",
     "nx-upgrade.timer",

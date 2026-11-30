@@ -126,7 +126,7 @@ PW
 	local dir="${REPO}/system_files/shared/usr/share/fish/vendor_conf.d"
 	local ours
 	ours="$(basename "$(ls "${dir}"/*neptuno*.fish)")"
-	# fish sources vendor_conf.d in name order (C collation); nx.fish comes from nx's tarball.
+	# fish sources vendor_conf.d in name order (C collation); nx.fish comes from nx's RPM.
 	[ "$(printf '%s\n' nx.fish nix.fish "${ours}" | LC_ALL=C sort | tail -n1)" = "${ours}" ]
 }
 
@@ -163,20 +163,20 @@ PW
 	! grep -q 'nix-profile' "${REPO}/system_files/shared/usr/share/fish/vendor_conf.d/zz-neptuno.fish"
 }
 
-@test "nx is a pinned release that Renovate bumps and the build checks" {
-	overlay="${REPO}/build/20-overlay.sh"
+@test "nx is a pinned COPR package that Renovate bumps, with its units declared" {
+	base="${REPO}/build/packages/base.toml"
 	[ ! -e "${REPO}/system_files/shared/usr/bin/nx" ]
-	grep -B1 -E '^NX_VERSION=v[0-9]+\.[0-9]+\.[0-9]+$' "${overlay}" |
-		grep -qx '# renovate: datasource=github-releases depName=Siddhj2206/nx'
-	grep -q 'sha256sum --check --strict' "${overlay}"
-	grep -q '"nx ${NX_VERSION#v}"' "${overlay}"
-	# The tarball is a tree for /; its units are declared like any other.
-	grep -q -- '-C / --no-same-owner --no-overwrite-dir' "${overlay}"
-	for unit in nxd.socket nx-select.service nx-sync.service nx-refresh.timer nx-upgrade.timer nx-notify.path; do
-		grep -q "\"${unit}\"" "${REPO}/build/packages/base.toml"
+	run "${REPO}/build/scripts/read-packages" "${base}" copr:siddhj2206/nx
+	[ "$status" -eq 0 ]
+	[[ "$output" =~ ^nx-bootc-[0-9]+\.[0-9]+\.[0-9]+$ ]]
+	# Renovate's manager needs the annotation right above the list.
+	grep -A1 -x '# renovate: datasource=github-releases depName=Siddhj2206/nx' "${base}" |
+		grep -qx "packages = \[\"${output}\"\]"
+	grep -qF '"/^build/packages/.+\\.toml$/"' "${REPO}/.github/renovate.json"
+	for unit in nxd.socket nx-build.socket nx-select.service nx-sync.service nx-refresh.timer \
+		nx-upgrade.timer nx-notify.path nx-notify.service; do
+		grep -q "\"${unit}\"" "${base}"
 	done
-	# Renovate has a manager that reads build scripts.
-	grep -qF '"/^build/.+\\.sh$/"' "${REPO}/.github/renovate.json"
 }
 
 @test "busybox is installed for nix's sandbox shell" {

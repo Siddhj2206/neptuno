@@ -43,11 +43,10 @@ same PR re-check `doc/product.md` section 4 (what the base ships).
 
 Versions Renovate tracks outside standard managers use the regex managers in
 `.github/renovate.json`: Justfile `env()` defaults, inline image refs in
-workflows and the neptuno justfile, and a `# renovate: datasource=… depName=…`
-comment above a variable in workflows and `build/*.sh`. An asset fetched
-at build time is verified against a checksum file published with it, never a
-hash in this repo, because Renovate can bump a version but not recompute a
-hash (`NX_VERSION` in `20-overlay.sh` is the pattern).
+workflows and the neptuno justfile, a `# renovate: datasource=… depName=…`
+comment above a variable in workflows, and the same comment above nx's pinned
+package in `build/packages/base.toml`. Don't pin a downloaded asset by a hash
+that Renovate would have to bump: it can't recompute one.
 
 ## Adding a phase
 

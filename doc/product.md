@@ -77,7 +77,7 @@ Justfile                     # build, lint, test, vm, iso — no Bluefin recipes
 build/
   00-image-info.sh           # os-release, image-info.json
   10-packages.sh             # unit snapshot, then all manifests
-  20-overlay.sh              # system_files/, nx, Flathub descriptor
+  20-overlay.sh              # system_files/, Flathub descriptor
   30-desktop.sh              # greeter checks, schemas, fingerprint PAM
   40-services.sh             # the one enablement pass, plus presets
   50-initramfs.sh            # rebuilt after removals
@@ -667,8 +667,8 @@ Shared pieces either way:
   put at the end of `PATH`. Nothing from `/nix` reaches `PATH`,
   `XDG_DATA_DIRS` or a library path, so the reordering below
   (`zz-neptuno-nix.sh`, the block in `zz-neptuno.fish`, `60-nix.conf`) is
-  gone. nix-core's scripts still add `~/.nix-profile/bin`; after `nx migrate`
-  the profile is empty, and `nx doctor` says when it isn't. GUI apps stay
+  gone. nix-core's scripts still add `~/.nix-profile/bin`; `nx doctor` says
+  when that profile isn't empty. GUI apps stay
   Flatpak's: the tool tier exposes no `.desktop` files.
 - **The system comes first on PATH** (amended 2026-11-17; history, kept for
   why nx 1.0 is built the way it is). nix-core's shell
@@ -702,17 +702,16 @@ nx comes from its own repository,
 [Siddhj2206/nx](https://github.com/Siddhj2206/nx), which has the full design
 (`docs/design.md` there). nx 1.0 is a Rust rebuild with two tiers: Fedora RPMs
 overlaid live on `/usr` through one systemd-sysext extension, and sealed
-nixpkgs tools. It links the image's libsolv and librpm, so each release has
-one tarball per Fedora release and architecture, laid out as the tree to
-unpack at `/`. `20-overlay.sh` downloads the pinned release, checks it against
-the release's `SHA256SUMS` and unpacks it; Renovate bumps `NX_VERSION`.
-`base.toml` enables its units: `nxd.socket` (the root daemon that makes a
-generation live), `nx-select` and `nx-settle` (the boot-time choice),
-`nx-sync` (bootc's staged-update hook), `nx-refresh.timer` (daily metadata),
-`nx-upgrade.timer` (weekly tool upgrade, which replaces the
-`neptuno-nix-upgrade` and `neptuno-nix-clean` user timers: nx collects its
-own garbage), and the user units `nx-notify.path` and `.service` that turn
-the root services' failures into notifications.
+nixpkgs tools. It links the image's libsolv and librpm, so it is an RPM built
+for each Fedora release: `nx-bootc`, from the COPR `siddhj2206/nx`. `base.toml`
+installs it at a pinned version, which Renovate bumps from nx's GitHub
+releases, and enables its units: `nx-build.socket` (the builder every change
+runs in), `nxd.socket` (the root daemon that makes a generation live),
+`nx-select` (the boot-time choice), `nx-sync` (bootc's staged-update hook),
+`nx-refresh.timer` (daily metadata), `nx-upgrade.timer` (weekly tool upgrade,
+which replaces the `neptuno-nix-upgrade` and `neptuno-nix-clean` user timers:
+nx collects its own garbage), and the user units `nx-notify.path` and
+`.service` that turn the root services' failures into notifications.
 
 The rest of this section describes nx 0.x, the Go front end to a Nix profile
 that Neptuno shipped until nx 1.0 (2026-11-16 to 1.0).

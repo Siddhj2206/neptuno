@@ -10,7 +10,7 @@ prefix auto-discovery. The numbers communicate intent.
 |---|---|
 | `00-image-info.sh` | Writes the image identity into `os-release` and `/usr/share/neptuno/image-info.json`. Keeps `ID=fedora`; sets the names, variant and `IMAGE_*` fields and the update reference. |
 | `10-packages.sh` | Every RPM change, from `packages/*.toml`: snapshots the enabled units, removes, installs Fedora, COPR and third-party packages, and asserts each one. |
-| `20-overlay.sh` | Copies `system_files/` (`shared/`, then `desktop/`), installs the nx release, the Flathub descriptor and the Flatpak preinstall list. Installs no RPMs and enables nothing. |
+| `20-overlay.sh` | Copies `system_files/` (`shared/`, then `desktop/`), installs the Flathub descriptor and the Flatpak preinstall list. Installs no RPMs and enables nothing. |
 | `30-desktop.sh` | Desktop steps that aren't shipped files: greeter checks, schema compilation, the hidden Settings entry, the fingerprint PAM feature. |
 | `40-services.sh` | The single enablement pass: every manifest's `[services]` and `[[wants]]`, mirrored into a preset file. |
 | `50-initramfs.sh` | Rebuilds the initramfs after the removals and with `90-neptuno.conf`. |
