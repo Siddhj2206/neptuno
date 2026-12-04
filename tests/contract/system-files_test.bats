@@ -64,6 +64,12 @@ PY
 	grep -Eq '^agreety ' "${REPO}/system_files/desktop/etc/greetd/triton-fallback"
 }
 
+@test "the greeter's user and home exist on systems that upgraded into Triton" {
+	grep -Eq '^user = "greetd"$' "${REPO}/system_files/desktop/etc/greetd/config.toml"
+	grep -Eq '^d /var/lib/greetd 0750 greetd greetd -$' \
+		"${REPO}/system_files/desktop/usr/lib/tmpfiles.d/neptuno-triton-greeter.conf"
+}
+
 @test "render-niri-skel puts a commented copy of base.kdl in the skel config" {
 	cp "${REPO}/system_files/desktop/etc/skel/.config/niri/config.kdl" "${BATS_TEST_TMPDIR}/config.kdl"
 	run "${REPO}/build/scripts/render-niri-skel" \
