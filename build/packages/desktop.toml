@@ -54,7 +54,6 @@ packages = [
     # --- what Triton runs (`triton doctor` lists them) ----------------------------
     "pipewire-utils",                # pw-dump, pw-play, pw-metadata
     "pulseaudio-utils",              # pactl, parec, paplay
-    "rfkill",                        # airplane mode
     "efibootmgr",                    # restart into another boot entry
     "cups-pk-helper",                # printers, through polkit
     "geoclue2",                      # automatic time zone

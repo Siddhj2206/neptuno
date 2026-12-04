@@ -226,8 +226,7 @@ must be named)
 | Package | Why |
 |---|---|
 | pipewire-utils | `pw-dump`, `pw-play`, `pw-metadata`: privacy indicators, event sounds, alert volume |
-| pulseaudio-utils | `pactl`, `parec`, `paplay`: sound settings and the mic level |
-| rfkill | Airplane mode |
+| pulseaudio-utils | `pactl`, `parec`, `paplay`: sound settings and the mic level. (`rfkill`, for airplane mode, is in util-linux, already in the base.) |
 | efibootmgr | Restart into another boot entry from the power menu |
 | cups-pk-helper | Printer settings through polkit. Only with D2 (printing) on. |
 | geoclue2 | Automatic time zone (Triton's GeoClue permission ships in its layer) |
