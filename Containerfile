@@ -11,7 +11,7 @@ COPY flatpaks /flatpaks
 # Triton, the shell: its release as files under /usr (and its PAM and GeoClue
 # files in /etc), built by Triton's CI on every commit to its master. Renovate
 # keeps the digest current, so each Triton release reaches the image.
-FROM ghcr.io/siddhj2206/triton:latest@sha256:2b65e8a7566ab664dadd9aac29c9f8aab079270fbf9d87f649fe160e58a9f343 AS triton
+FROM ghcr.io/siddhj2206/triton:latest@sha256:156681a7980b73d3a140f425732faaa621bb5e05fc08f6c4fe1c43ef1d0ec64d AS triton
 
 # Renovate keeps the digest current; the major is bumped by hand.
 FROM quay.io/fedora-ostree-desktops/base-atomic:45@sha256:15904a050a5f38683e3c35ad6ca1f944900e9c18280af66292cb32704a7d8c24
