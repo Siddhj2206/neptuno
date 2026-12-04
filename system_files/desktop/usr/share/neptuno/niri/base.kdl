@@ -1,11 +1,12 @@
 // Neptuno's niri defaults. Replaced by every image update; do not edit.
-// ~/.config/niri/config.kdl includes this first, so anything after the
-// include there (your settings, then DMS's files) wins.
+// ~/.config/niri/config.kdl includes this after Triton's defaults
+// (triton/base.kdl), so anything after the include there (your settings, then
+// Triton's Settings) wins.
 //
-// DMS starts through niri.service.wants, which the image ships. Never add
-// spawn-at-startup "dms" "run": the shell would start twice.
-// Touchpad, mouse, keyboard layout, gaps, colours and binds live in the
-// DMS-managed dms/*.kdl files, not here.
+// Triton starts through niri.service.wants, which the image ships. Never add
+// spawn-at-startup "triton": the shell would start twice. Window management
+// keys are Triton's (triton/base.kdl), the shell's keys and what Settings
+// changes are in triton/*.kdl, which Triton writes.
 
 config-notification {
     disable-failed
@@ -41,12 +42,6 @@ layout {
         offset x=0 y=5
         color "#0007"
     }
-}
-
-// The DMS shell sits in the backdrop so the overview shows it behind windows.
-layer-rule {
-    match namespace="^quickshell$"
-    place-within-backdrop true
 }
 
 overview {
@@ -140,17 +135,4 @@ window-rule {
     open-floating true
 }
 
-// The DMS launcher activates apps with a serial niri would otherwise reject.
-debug {
-    honor-xdg-activation-with-invalid-serial
-}
-
-// Alt+Tab switches within the output; Super+Tab is left to the overview bind.
-recent-windows {
-    binds {
-        Alt+Tab         { next-window scope="output"; }
-        Alt+Shift+Tab   { previous-window scope="output"; }
-        Alt+grave       { next-window filter="app-id"; }
-        Alt+Shift+grave { previous-window filter="app-id"; }
-    }
-}
+// Alt+Tab is Triton's window switcher: triton/binds.kdl turns niri's off.

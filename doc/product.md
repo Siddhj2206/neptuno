@@ -32,8 +32,8 @@ out-of-tree kernel modules, ARM.
 | Area | Decision |
 |---|---|
 | Base | `quay.io/fedora-ostree-desktops/base-atomic:45`, digest-pinned. bootc stays the update and rollback mechanism. |
-| Desktop | niri (Fedora) + DankMaterialShell (duxlabs COPRs). GNOME and GDM are removed. |
-| Login | greetd (Fedora) + `dux-greeter` (DMS greeter) |
+| Desktop | niri (Fedora) + Triton (its own image layer, 6.1). GNOME and GDM are removed. DankMaterialShell was the shell until 2026-12. |
+| Login | greetd (Fedora) + Triton's login screen (`triton greeter`) |
 | Ecosystem | Leave Project Bluefin / Universal Blue entirely. Own the few pieces worth keeping. |
 | Repo layout | Monorepo (`neptuno`). No shared "common" repo for now. |
 | GUI apps | GNOME apps. Flatpak from Flathub, except Nautilus, Text Editor and Disks, which are RPMs (5.5). Resources replaces System Monitor. Other GUI apps: Flatpak. |
@@ -86,7 +86,7 @@ build/
   scripts/{package-lib.sh,read-packages,systemd-units}   # kept from today
 system_files/
   shared/ ...                # updates, signing, flatpak, nix, wrapper
-  desktop/ ...               # niri/DMS/greeter defaults
+  desktop/ ...               # niri/Triton/greeter defaults
 flatpaks/default.preinstall
 iso/                         # image-builder configs
 tests/                       # bats contract + image-content checks
@@ -165,14 +165,9 @@ Two facts shape the list:
 |---|---|---|---|
 | niri | Fedora | Compositor. Ships `niri.service`, `niri-session`, `niri-portals.conf`, `niri validate`. Hard-requires `xwayland-satellite >= 0.7`. It *recommends* gnome-keyring, alacritty, fuzzel, swaylock and waybar; with weak deps off we get none of them. | 26.04-2.fc45 (latest upstream release is also v26.04). See 6.2 for global shortcuts. |
 | xwayland-satellite | Fedora (pulled by niri) | X11 apps | 0.8.3-1.fc45 |
-| dms, dms-cli | COPR `duxlabs/dms` | The shell. Requires `quickshell` or `quickshell-git`, `accountsservice`, `gzip`, `wget`. | 2.1.2-1.fc45 (current image: 2.1.0) |
-| quickshell-git | COPR `duxlabs/dux-repo` | Owner decision (D15): the git build, as today. The current manifest says it's needed for polkit and idle support, and DMS tracks it. Fedora's own `quickshell` (0.2.1^git20260209) is too old for DMS. Never install the stable `quickshell` alongside it. Floats like every COPR package (R1). | 0.3.3^879.git9b0f339 |
-| dux-greeter (provides `dms-greeter`) | COPR `duxlabs/dux-repo` | Login screen. Needs `greetd` and a `greeter` user (sysusers). | 2.1.2-1.fc45 |
+| triton | `ghcr.io/siddhj2206/triton` (an image layer, copied in by the Containerfile) | The shell, its lock and login screens. Built and released by Triton's CI on every commit to its master; Renovate bumps the digest. Its runtime tools are named under "What Triton runs" below. | follows Triton's master |
 | greetd, greetd-selinux | Fedora | Display manager. The package already ships `/usr/lib/pam.d/greetd` with optional `pam_gnome_keyring`, `pam_kwallet5`, `pam_kwallet` **and `pam_oo7`** lines, so keyring unlock needs no PAM edit (6.4). | 0.10.3-12.fc45 |
-| matugen | COPR `duxlabs/dux-repo` | Fedora has 3.1.0, DMS wants 4.x | 4.2.0-1.fc45 |
-| dux-search, dux-gop | COPR `duxlabs/dux-repo` | `dsearch.service` file search and the `dgop` system-stats helper. Both are *Recommends* of dms, so with weak deps off they must be named. Both are installed today. | 2.1.1-1.fc45 each |
 | ghostty | COPR `duxlabs/dux-repo` | Default terminal. Not in Fedora. Pulls `gtk4-layer-shell`. | 1.4.0-3.fc45 |
-| material-symbols-fonts | COPR `duxlabs/dux-repo` | Icon font for DMS | 1.0-1.fc45 |
 | xdg-terminal-exec | Fedora | Default-terminal resolver | 0.14.3-1.fc45 |
 
 The same COPR carries `dux-files` (file manager) and `dux-calendar`. We don't
@@ -189,7 +184,7 @@ use them: the owner prefers the GNOME apps (5.5).
 | oo7-cli | Fedora | Inspect and manage the keyring from a terminal. Optional. | same build |
 | gcr | Fedora | Ships `gcr-ssh-agent.socket` (SSH agent that stores passphrases in the Secret Service) and the GCR prompter. Not in `base-atomic`. | 4.4.1-1.fc45 |
 | gnome-control-center | Fedora | **For niri global shortcuts** (6.2). Installed now so the feature works with no further change once Fedora's niri has it. 33 packages, 74 MiB on `base-atomic`. Its launcher entry is hidden (6.2). | 51.1-1.fc45 |
-| (polkit agent) | DMS | DMS provides it. Nothing to install. `polkit` is in the base. | n/a |
+| (polkit agent) | Triton | Triton provides it. Nothing to install. `polkit` is in the base. | n/a |
 
 Deliberately **not** installed: `gnome-keyring`, `gnome-keyring-pam` (a second
 Secret Service owner, see 6.4), `swaylock`, `waybar`, `mako`, `alacritty`,
@@ -219,21 +214,27 @@ trio's real cost. S3 must confirm that kwallet never takes
 |---|---|---|---|
 | libinput, libnotify, xdg-user-dirs | Fedora | Not in `base-atomic` | 1.32.0-1, 0.8.9-1, 0.20-2 |
 | wl-clipboard | base | Already in `base-atomic` (the first draft listed it as missing) | n/a |
-| kanshi | Fedora | Output profile daemon. Optional; DMS has its own display settings, so drop it unless a profile is actually needed. | 1.9.0-2.fc45 |
-| qt6ct, adw-gtk3-theme, kf6-qqc2-desktop-style, plasma-breeze, kf6-kirigami | Fedora | Theming that DMS and matugen drive. Matches the current image. | 0.11-17, 6.4-4, 6.31.0-1, 6.8.2-1, 6.31.0-1 (.fc45) |
+| kanshi | Fedora | Output profile daemon. Optional; Triton has its own display settings, so drop it unless a profile is actually needed. | 1.9.0-2.fc45 |
+| qt6ct, adw-gtk3-theme, kf6-qqc2-desktop-style, plasma-breeze, kf6-kirigami | Fedora | Theming that Triton drives from the wallpaper. | 0.11-17, 6.4-4, 6.31.0-1, 6.8.2-1, 6.31.0-1 (.fc45) |
 | ibus-mozc | Fedora | Japanese input, replacing today's `ibus-anthy`. Mozc's conversion quality and dictionary are clearly better than Anthy's, and `~/.config/mozc` already exists on the laptop. `ibus-anthy` (in the base) is removed (5.4). | 2.29.5111.102-21.fc45 |
 | google-noto-sans-fonts, jetbrains-mono-fonts, rsms-inter-fonts | Fedora | UI and monospace fonts. Not in the base. | 20260601-3, 2.304-11, 4.1-4 (.fc45) |
 | google-noto-color-emoji-fonts, google-noto-sans-cjk-vf-fonts, default-fonts-cjk-sans | base | Already in `base-atomic` and **kept** (owner decision). Today's image removes the CJK fonts; the new one stops doing that, so Japanese text renders with Noto Sans CJK. | 2.004-12.fc45 |
 
-**DMS optional extras** (all are `Recommends` of dms or were in the old
-manifest; with weak deps off each must be named to be present)
+**What Triton runs** (`triton doctor` lists them; with weak deps off each
+must be named)
 
-| Package | Why | Verified F45 |
-|---|---|---|
-| cava | Audio visualiser widget. Installed today. | 0.10.2-8.fc45 |
-| qt6-qtmultimedia | `Recommends` of dms; what DMS uses it for is **unverified** (media or video widgets). Installed today, not in the base. | 6.11.2-2.fc45 |
-| khal (pulls vdirsyncer) | Calendar backend for the DMS calendar. Installed today (added by hand, not a dms Recommends). Kept (owner decision). | 0.14.1-1.fc45 |
-| cups-pk-helper | `Recommends` of dms (printer settings). Only with D2 (printing) on. | 0.2.7-13.fc45 |
+| Package | Why |
+|---|---|
+| pipewire-utils | `pw-dump`, `pw-play`, `pw-metadata`: privacy indicators, event sounds, alert volume |
+| pulseaudio-utils | `pactl`, `parec`, `paplay`: sound settings and the mic level |
+| rfkill | Airplane mode |
+| efibootmgr | Restart into another boot entry from the power menu |
+| cups-pk-helper | Printer settings through polkit. Only with D2 (printing) on. |
+| geoclue2 | Automatic time zone (Triton's GeoClue permission ships in its layer) |
+| khal (pulls vdirsyncer) | Not Triton's: the calendar CLI, kept from the DMS days (owner decision). |
+
+cava, qt6-qtmultimedia, kf6-kimageformats, matugen, quickshell-git,
+dux-greeter, dux-search, dux-gop and material-symbols-fonts left with DMS.
 
 ### 5.2 Base system (`base.toml`)
 
@@ -364,37 +365,47 @@ backends anyway; the Simple Scan Flatpak uses its own).
 
 ### 6.1 Boot to desktop
 
-`greetd.service` runs `dms-greeter --command niri` as the sysusers-provided
-`greeter` user on VT1. This follows the dux-greeter README and Zirconium.
-After login, the niri session starts `niri.service`. `dms.service` and
-`dsearch.service` are linked into `niri.service.wants`, a mechanism kept from
-today, so the shell never starts in any other session.
+`greetd.service` runs `triton-greeter-session` as the sysusers-provided
+`greeter` user on VT1: Triton's login screen in a niri of its own
+(`/etc/greetd/triton-niri.kdl`, copied from Triton at build time). If it fails
+to start, the script runs `/etc/greetd/triton-fallback` (`agreety`, greetd's
+text greeter). After login, the niri session starts `niri.service`.
+`triton.service` is linked into `niri.service.wants`, so the shell never
+starts in any other session.
+
+Triton is not a package. Its CI publishes every commit to its master as
+`ghcr.io/siddhj2206/triton`, the installed files under `/usr` (with its PAM
+and GeoClue files in `/etc`), and the Containerfile copies that layer in.
+Renovate pins and bumps its digest like the base image's.
 
 - **greetd config:** `/etc/greetd/config.toml` is shipped in the image. bootc
   3-way merges `/etc`, so a local edit survives updates.
-- **Greeter state:** the greeter's cache lives in `/var/cache/dms-greeter`
-  (tmpfiles).
+- **Greeter state:** the login screen shows a copy of the signed-in user's
+  wallpaper, which Triton puts in `/var/lib/triton-greeter` (tmpfiles,
+  writable by `wheel`).
 - **Default target and display manager:** set explicitly in the build, with
   `default.target` pointing at `graphical.target` and
   `display-manager.service` aliased to `greetd.service`. A machine migrating
   from GDM must not keep a stale alias.
-- **A fresh user's first login:** nothing would otherwise create the thin
-  user files, and niri would write its own stock default for DMS to patch.
-  So ship thin stubs in `/etc/skel`: `~/.config/niri/config.kdl` (the base
-  include plus the DMS includes) and `~/.config/ghostty/config` (the base
-  `config-file`). A stub only points at `/usr`, so it never goes stale.
-  The DMS files and settings are seeded alongside (section 8).
+- **A fresh user's first login:** ship thin stubs in `/etc/skel`:
+  `~/.config/niri/config.kdl` (Triton's and the image's base includes, then
+  Triton's Settings include) and `~/.config/ghostty/config` (the base
+  `config-file`). A stub only points at `/usr` or at files Triton rewrites, so
+  it never goes stale. Triton's own files (`niri/triton/*.kdl`: its binds,
+  window-management defaults, rules) are generated into the skel at build time
+  by `triton init --root /`, from the Triton the image ships, so they always
+  match it; nothing of Triton's is kept by hand here (section 8).
 - **Recovery when the shell or greeter breaks:**
   - VT2 keeps a normal `getty` login.
   - The GRUB menu stays reachable, so an older deployment can be booted.
-  - `dms.service` has `Restart=on-failure`.
+  - `triton.service` has `Restart=on-failure` and a watchdog.
   - These steps are documented in the troubleshooting skill.
 - **SPIKE S2:** full greeter-to-session login on base-atomic, covering:
-  - accountsservice avatars and `dms-greeter sync` on a read-only `/usr`
+  - accountsservice avatars and the greeter's wallpaper on a read-only `/usr`
   - an empty home reaching a working desktop with a terminal and keybinds
-  - lid close → s2idle → resume showing a locked DMS, with lock-screen PAM
+  - lid close → s2idle → resume showing a locked Triton, with lock-screen PAM
     working
-  - a killed `dms.service` restarting
+  - a killed `triton.service` restarting
   - VT2 login when the greeter fails
   - Japanese input
   - the keyring (6.4) is covered separately by S3.
@@ -465,7 +476,7 @@ case. Consider reporting the stale line against Fedora's niri package.
   panels do nothing outside GNOME Shell. The build marks
   `org.gnome.Settings.desktop` `NoDisplay=true` (a copy in
   `/usr/share/applications` written by the build script) so it doesn't show
-  in the DMS launcher. It stays runnable for editing shortcuts.
+  in Triton's launcher. It stays runnable for editing shortcuts.
 - Test (S2): Discord (already installed) requests a shortcut, the GNOME
   dialog appears, the binding fires while another window is focused. Shortcuts
   don't fire on the lock screen; niri forwards the keys so a password can
@@ -473,12 +484,11 @@ case. Consider reporting the stale line against Fedora's niri package.
 
 ### 6.3 Polkit, notifications, lock and idle
 
-DMS provides all four, so we install no separate polkit agent, mako or
-swaylock. Set `DMS_PRIVESC=sudo`, so DMS privileged actions (the greeter
-sync) prompt for sudo in a terminal. Zirconium's `run0` failed on the laptop
-(2026-11-16): run0 execs the command directly as `unconfined_t`, and SELinux
-denies `usermod` (`useradd_exec_t`) and `restorecon` (`setfiles_exec_t`) as
-entrypoints for that domain, so the sync stopped with exit 203/EXEC.
+Triton provides all four, so we install no separate polkit agent, mako or
+swaylock. Its lock screen checks the password through `/etc/pam.d/triton-lock`
+(which includes `password-auth`, so a finger never holds up the typed
+password) and waits for a finger beside it through `fingerprint-auth`.
+Privileged actions go through polkit (`pkexec`).
 
 ### 6.4 Keyring and secrets (SPIKE S3)
 
@@ -570,7 +580,8 @@ in GTK, Qt, Electron and Flatpak apps.
 
 ### 6.6 Theming
 
-DMS and matugen generate colours at runtime into user files. The image ships:
+Triton generates colours from the wallpaper at runtime into user files (GTK
+CSS, qt6ct and KDE colours, a ghostty theme, niri's colours). The image ships:
 
 - adw-gtk3 as the default theme, set in `/etc/gtk-3.0` and `/etc/gtk-4.0` (GTK
   doesn't read `/usr/share`)
@@ -584,32 +595,24 @@ reach existing users. Flatpak theming uses static override files under
 overwriting user changes. This replaces today's boot-time
 `flatpak-theming.service`.
 
-### 6.7 If DMS is replaced later
+### 6.7 The shell is Triton
 
-DMS may be replaced later by a custom shell (owner, 2026-11-14; not soon).
-Nothing is restructured for that now: DMS packages stay in the desktop
-manifest with niri, as today. One cheap rule keeps a later swap easy: the
-`neptuno` command, update notices (section 10), the power profile switch and
-the wrapper talk to standard interfaces (`notify-send` /
+Triton replaced DMS (owner, 2026-12). The rule that made the swap cheap stays:
+the `neptuno` command, update notices (section 10), the power profile switch
+and the wrapper talk to standard interfaces (`notify-send` /
 `org.freedesktop.Notifications`, `org.freedesktop.UPower.PowerProfiles`,
-logind), never `dms ipc`.
+logind), never a shell's own IPC.
 
-**What any replacement shell must provide**, because DMS covers it today and
-nothing else in the image does:
-
-| Role | Today (DMS) | Interface the image relies on |
+| Role | Triton | Interface the image relies on |
 |---|---|---|
-| Bar, launcher, tray | DMS | StatusNotifierItem, `.desktop` files |
-| Notifications | DMS | `org.freedesktop.Notifications` |
-| Polkit agent | DMS | polkit agent registration (6.3) |
-| Lock screen and idle | DMS | `ext-session-lock-v1`, `ext-idle-notify-v1`, logind lock/suspend signals (6.3, 17) |
-| Power profile switch | DMS | `org.freedesktop.UPower.PowerProfiles` (tuned-ppd) |
-| OSD, brightness, volume keys | DMS | brightnessctl, PipeWire/WirePlumber |
-| Wallpaper and dynamic colours | DMS + matugen | matugen templates for GTK, Qt and ghostty (6.6) |
-| Greeter | dux-greeter | greetd (any greetd greeter works) |
-| File search | dux-search (`dsearch`) | none; launcher-specific |
-
-A future shell spike would check that table row by row.
+| Bar, launcher, tray | Triton | StatusNotifierItem, `.desktop` files |
+| Notifications | Triton | `org.freedesktop.Notifications` |
+| Polkit agent | Triton | polkit agent registration (6.3) |
+| Lock screen and idle | Triton | `ext-session-lock-v1`, `ext-idle-notify-v1`, logind lock/suspend signals (6.3, 17) |
+| Power profile switch | Triton | `org.freedesktop.UPower.PowerProfiles` (tuned-ppd) |
+| OSD, brightness, volume keys | Triton | logind brightness, PipeWire/WirePlumber |
+| Wallpaper and dynamic colours | Triton | GTK, Qt and ghostty files it writes (6.6) |
+| Greeter | Triton (`triton greeter`) | greetd (any greetd greeter works) |
 
 ## 7. Software model: one obvious place per kind
 
@@ -786,8 +789,8 @@ stubs that point at `/usr` (section 6.1), never full copies that go stale.
 
 | Tool | How defaults reach the user |
 |---|---|
-| niri | `~/.config/niri/config.kdl` starts with `include "/usr/share/neptuno/niri/base.kdl"`, then personal overrides, then DMS's `include optional=true "dms/*.kdl"` lines, always last. The DMS lines stay in the user file because DMS's repair greps it and otherwise appends duplicates. Includes are positional and supported since 25.11. The seeded file also carries a commented-out copy of `base.kdl` (rendered at build time by `build/scripts/render-niri-skel`, so it always matches), which the user uncomments to change a default. |
-| ghostty | `config-file = ?/usr/share/neptuno/ghostty/base.conf`, with overrides in a second, later `config-file`. An included file beats the including file's own keys. The matugen theme stays in `~/.config/ghostty/themes`. |
+| niri | `~/.config/niri/config.kdl` includes Triton's `triton/base.kdl` (window-management keys, input, layout; Triton rewrites it at every start) and then `/usr/share/neptuno/niri/base.kdl`, then personal overrides, then `include optional=true "triton/index.kdl"`, always last (what the user changes in Triton's Settings). Triton adds its two include lines itself if they go missing. Includes are positional and supported since 25.11. The seeded file also carries a commented-out copy of `base.kdl` (rendered at build time by `build/scripts/render-niri-skel`, so it always matches), which the user uncomments to change a default. |
+| ghostty | `config-file = ?/usr/share/neptuno/ghostty/base.conf`, with overrides in a second, later `config-file`. An included file beats the including file's own keys. Triton writes its theme to `~/.config/ghostty/themes/triton`. |
 | fish | `/usr/share/fish/vendor_conf.d/zz-neptuno.fish` loads automatically, after `nix.fish` (the name orders it). It sets up starship, zoxide, atuin and eza aliases, each guarded by `command -q`, which replaces "bling". |
 | Session env | `/usr/lib/environment.d/90-neptuno.conf`. User files with the same name win. |
 | systemd user units | `/usr/lib/systemd/user/` |
@@ -798,8 +801,8 @@ stubs that point at `/usr` (section 6.1), never full copies that go stale.
 | GTK | `/etc/gtk-{3,4}.0/settings.ini` |
 | qt6ct | `/etc/xdg/qt6ct/qt6ct.conf`, seeded once |
 | starship, atuin | No layering. Ship `STARSHIP_CONFIG=/usr/share/neptuno/starship.toml` only if the user has no own file. |
-| DMS settings, `niri/dms/*.kdl` | User-owned, never in `/usr`. **Seeded once** in `/etc/skel` from the owner's cleaned config (2026-11-14): `dms/settings.json` and every `niri/dms/*.kdl` the niri stub includes. DMS does not reliably create these files itself, and a missing one silently drops its settings, so a test fails if an include has no seeded file. The owner's window rules (DMS windows float and stay opaque; tiled windows open maximized with square corners, floating windows keep DMS's rounding) live at the end of the user's `config.kdl`, after the DMS includes, not in `dms/windowrules.kdl`, which a new DMS install rewrites. They must follow `dms/layout.kdl`, which rounds every window, because in niri the later rule wins. |
-| matugen output | User-owned, never shipped |
+| Triton's files, `niri/triton/*.kdl` | User-owned and written by Triton, never by hand in the image. `triton init --root /` generates them into `/etc/skel` at build time from the Triton the image ships; for an existing account Triton writes them at start, or `triton init` does. The owner's window rule (tiled windows open maximized with square corners) lives in the user's `config.kdl`. |
+| Triton's colours (GTK, Qt, ghostty) | User-owned, written by Triton, never shipped |
 
 Never write to `/usr/etc`, which `bootc container lint` treats as fatal. Use
 `/etc` only where a tool reads nothing else, and remember a local edit there
@@ -827,7 +830,7 @@ manifest, and `90-cleanup.sh` fails the build on anything else.
   - udiskie
   - neptuno-update-notify.path
   - nx-notify.path and nx-notify.service (7.1)
-- **Wanted by niri.service:** dms.service, dsearch.service.
+- **Wanted by niri.service:** triton.service.
 - **Disable:** see section 4 and 17.3. sshd stays disabled by default (D2).
 - **Timers added by section 17:** `neptuno-flatpak-preinstall.timer` (2 minutes
   after boot) and `neptuno-appstream-refresh.timer` (weekly, AC only). Updates
@@ -1296,18 +1299,18 @@ enough for debugging.
 warnings are gone. A bats test asserts that `systemd-udevd` logs no "Failed to
 resolve group" for the shipped rules (17.5).
 
-**Battery charge limit (D17, decided: set in DMS).** The image ships no
-charge limit, no udev rule and no helper. The owner sets it in DMS's battery
-settings. Two things can write `charge_control_end_threshold`: DMS (through
-UPower's `EnableChargeThreshold`, **unverified** which path DMS uses) and
+**Battery charge limit (D17, decided: set in Triton).** The image ships no
+charge limit, no udev rule and no helper. The owner sets it in Triton's battery
+settings. Two things can write `charge_control_end_threshold`: Triton (through
+UPower's `EnableChargeThreshold`, **unverified** which path Triton uses) and
 asusd, which stores its own limit and reapplies it at start. S6 checks that
-the DMS value survives a reboot with asusd running; if asusd overwrites it,
-the limit is set once with `asusctl -c` instead and DMS's toggle is left
+the Triton value survives a reboot with asusd running; if asusd overwrites it,
+the limit is set once with `asusctl -c` instead and Triton's toggle is left
 alone (R16). Today sysfs reads 100 while UPower reports 80, which is this
 same conflict.
 
 **s2idle.** It's the only sleep state, so reliability is the whole job.
-Mechanisms: logind and DMS defaults for lid close; DMS locks on
+Mechanisms: logind and Triton defaults for lid close; Triton locks on
 `PrepareForSleep` (S2 verifies); `ConditionACPower` jobs don't run in sleep;
 no `mem_sleep_default` argument. Diagnose with AMD's `amd-debug-tools` /
 `amd-s2idle` (**unverified** that Fedora 45 packages it; it is also on PyPI)
@@ -1327,17 +1330,17 @@ tuned's `audio timeout=10`). amdgpu has no module options. NVMe gets no udev
 scheduler rule (Pond/CachyOS set `kyber`; the kernel default `none` is correct
 for NVMe). `fstrim.timer` weekly stays.
 
-**DMS idle, lock and suspend timing (D20, decided: set in DMS).** The image
-ships no idle values. DMS keeps all its settings in a file in the user's home
-(`~/.config/DankMaterialShell/settings.json`) that DMS itself rewrites, so the
+**Triton idle, lock and suspend timing (D20, decided: set in Triton).** The image
+ships no idle values. Triton keeps all its settings in a file in the user's home
+(`~/.config/triton/config.kdl`) that Triton itself rewrites, so the
 image can't own it without overwriting the owner's changes (section 8). The
-owner sets screen-off, lock and suspend times in DMS's settings once; they
+owner sets screen-off, lock and suspend times in Triton's settings once; they
 carry over from today's laptop. Lid close suspends through logind's default.
 
 **Display.** The panel is a 14-inch 90 Hz display (**unverified** that it is
 OLED; `abmlevel` and the missing `panel_power_savings` suggest it may be).
 Lowering the refresh rate to 60 Hz on battery is an evaluation item, not a
-default: niri has no automatic per-power-state mode switch, and DMS may or may
+default: niri has no automatic per-power-state mode switch, and Triton may or may
 not expose one (**unverified**).
 
 ### 17.4 Outside the image
@@ -1575,8 +1578,8 @@ informally in M2.
 | D14 | Niri global shortcuts | **Decided:** install the supporting pieces now (`gnome-control-center`, portal routing) and keep Fedora's niri. Shortcuts turn on with the first Fedora niri update that has #4744 (6.2). |
 | D15 | quickshell: stable 0.3.2 or `quickshell-git` | **Decided:** `quickshell-git`. |
 | D16 | Drop the packages listed in 5.7 | **Decided:** drop them, except input-remapper, firewall-config, khal, the VPN plugins and FUSE 2, which stay (5.2). |
-| D17 | Battery charge limit | **Decided:** set by the owner in DMS; the image ships none (17.3). |
+| D17 | Battery charge limit | **Decided:** set by the owner in Triton; the image ships none (17.3). |
 | D18 | Keep plymouth? | **Decided:** keep. |
 | D19 | Hibernate | **Decided (revised):** no image changes; it already works on the laptop (17.3). UI jank: no `ananicy-cpp` unless S6 shows jank; systemd-oomd stays. |
-| D20 | DMS idle, lock and suspend timing | **Decided:** set by the owner in DMS; the image ships none (17.3). |
+| D20 | Triton idle, lock and suspend timing | **Decided:** set by the owner in Triton; the image ships none (17.3). |
 | D21 | GRUB menu timeout | **Decided:** keep Fedora Atomic's default, a 1 s menu (17.4). |

@@ -48,10 +48,9 @@ remove_fedora_section() {
 #
 # Each COPR is limited (includepkgs) to the packages its section names plus the
 # section's optional `deps` list. COPRs such as duxlabs/dux-repo also rebuild
-# Fedora packages (greetd, cava, quickshell); without the limit a newer COPR
+# Fedora packages (greetd, xwayland-satellite); without the limit a newer COPR
 # build would silently replace Fedora's. One transaction across every section
-# still lets cross-COPR dependencies resolve together, so quickshell-git
-# satisfies dms instead of the stable quickshell.
+# still lets cross-COPR dependencies resolve together.
 #
 # Exits non-zero if any listed package did not install.
 install_copr_sections() {
@@ -268,7 +267,7 @@ disable_services_section() {
 #   [[wants]]
 #   scope = "user"
 #   target = "niri.service"
-#   units = ["dms.service"]
+#   units = ["triton.service"]
 #
 # This is how a compositor-scoped shell starts with the compositor without
 # starting in another desktop's session. The target is data, so the helper has

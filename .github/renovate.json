@@ -87,6 +87,22 @@
       ]
     },
     {
+      "description": "Triton, the shell: each release (every commit to its master) goes in as soon as the image builds and boots with it.",
+      "matchDepNames": [
+        "ghcr.io/siddhj2206/triton"
+      ],
+      "matchUpdateTypes": [
+        "digest",
+        "pinDigest"
+      ],
+      "schedule": [
+        "at any time"
+      ],
+      "semanticCommitType": "feat",
+      "semanticCommitScope": "triton",
+      "commitMessageTopic": "Triton"
+    },
+    {
       "description": "A Fedora major (base-atomic 45 -> 46) is a planned, manual change: `45` is also in the dated tags and the installer.",
       "matchDepNames": [
         "quay.io/fedora-ostree-desktops/base-atomic",
@@ -103,7 +119,8 @@
         "docker"
       ],
       "matchDepNames": [
-        "!quay.io/fedora-ostree-desktops/base-atomic"
+        "!quay.io/fedora-ostree-desktops/base-atomic",
+        "!ghcr.io/siddhj2206/triton"
       ],
       "groupName": "build tooling images"
     },

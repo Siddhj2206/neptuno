@@ -24,7 +24,7 @@ packages = [
 
     # --- power and hardware ---------------------------------------------------
     "tuned",
-    "tuned-ppd",                     # org.freedesktop.UPower.PowerProfiles for DMS
+    "tuned-ppd",                     # org.freedesktop.UPower.PowerProfiles for the shell
     "brightnessctl",
     "playerctl",
     "ddcutil",

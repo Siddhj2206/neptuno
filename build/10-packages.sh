@@ -41,6 +41,4 @@ echo "::endgroup::"
 echo "::group:: Guard against unwanted power daemons"
 # tuned-ppd is the only power policy (doc/product.md 17.3).
 assert_packages_absent "competing power daemons" power-profiles-daemon tlp auto-cpufreq
-# D15: quickshell-git only, never alongside the stable build.
-assert_packages_absent "stable quickshell" quickshell
 echo "::endgroup::"

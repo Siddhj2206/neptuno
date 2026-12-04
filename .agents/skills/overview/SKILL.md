@@ -9,7 +9,7 @@ description: >-
 # Overview
 
 Neptuno is a personal bootc image: Fedora `base-atomic` 45 with niri,
-DankMaterialShell and greetd, built in this repository and published to
+Triton and greetd, built in this repository and published to
 `ghcr.io/siddhj2206/neptuno`. `doc/product.md` is the record of every package
 and design decision, with the reasoning; read the section a change touches
 before reversing a decision there.
@@ -34,7 +34,7 @@ The `Containerfile` is the source of truth and is written to be read:
 |---|---|---|
 | An RPM, a removal, a COPR or third-party repo | `build/packages/*.toml` | build time, by `10-packages.sh` |
 | A systemd unit to enable or disable | `[services]` / `[[wants]]` in the same manifest | build time, by `40-services.sh` |
-| A file under `/usr` or `/etc`, or a seeded user config | `system_files/shared/` (any image) or `system_files/desktop/` (niri, DMS, greeter) | build time, by `20-overlay.sh` |
+| A file under `/usr` or `/etc`, or a seeded user config | `system_files/shared/` (any image) or `system_files/desktop/` (niri, Triton, greeter) | build time, by `20-overlay.sh` |
 | A GUI application | `flatpaks/default.preinstall` | first boot |
 | A user's CLI tool or `-devel` package | nothing in the image: the user runs `nx add` | on demand |
 | A `neptuno <recipe>` command | `system_files/shared/usr/share/neptuno/justfile` | build time |

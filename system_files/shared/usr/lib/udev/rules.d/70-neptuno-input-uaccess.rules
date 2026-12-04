@@ -1,7 +1,7 @@
 # Neptuno: active-seat access to input event nodes.
 #
 # Niri has no org.freedesktop.portal.GlobalShortcuts backend, so evdev consumers
-# (DMS's evdev manager for modifier/Caps Lock state, HEX dictation) must read
+# (HEX dictation) must read
 # /dev/input/event* directly. Upstream's answer is "join the input group", which
 # does not stick on this image: `input` is defined only in /usr/lib/group and
 # resolved through nss-altfiles, so `usermod -aG input` exits 0 without writing

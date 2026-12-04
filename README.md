@@ -7,7 +7,7 @@
 # neptuno
 
 A personal Fedora bootc desktop image: Fedora `base-atomic` 45 with the niri
-compositor and DankMaterialShell, for Intel and AMD machines (not NVIDIA).
+compositor and [Triton](https://github.com/Siddhj2206/triton), for Intel and AMD machines (not NVIDIA).
 GUI apps come from Flathub, user CLI packages from Nix (`nx`), and the OS
 updates as one signed image.
 

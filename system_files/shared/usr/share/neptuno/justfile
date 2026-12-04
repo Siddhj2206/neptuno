@@ -26,7 +26,7 @@ config-diff:
         diff -u "/etc/skel/.config/${pair}" "${HOME}/.config/${pair}" || true
     done
 
-# Put the image's default config back for an app (niri, dms, ghostty, topgrade, or all); yours is kept as <name>.bak-<time>
+# Put the image's default config back for an app (niri, ghostty, topgrade, or all); yours is kept as <name>.bak-<time>
 refresh-config app:
     #!/usr/bin/bash
     set -euo pipefail

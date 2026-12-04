@@ -1,10 +1,11 @@
-# Desktop session (doc/product.md 5.1, 5.5, 6): niri, DMS, greetd, portals,
-# keyring, files, theming and input.
+# Desktop session (doc/product.md 5.1, 5.5, 6): niri, greetd, portals,
+# keyring, files, theming and input, and what Triton runs. Triton itself is
+# not a package: the Containerfile copies it from ghcr.io/siddhj2206/triton.
 #
 # COPR sections: every COPR is enabled for one transaction, then disabled.
 # install_copr_sections limits each COPR to the packages named in its section
 # plus [<section>].deps, so a newer COPR rebuild of a Fedora package (dux-repo
-# also carries greetd, cava, quickshell and xwayland-satellite) never replaces
+# also carries greetd and xwayland-satellite) never replaces
 # Fedora's build by accident.
 
 [fedora]
@@ -50,29 +51,21 @@ packages = [
     "jetbrains-mono-fonts",
     "rsms-inter-fonts",
 
-    # --- DMS optional extras (Recommends; weak deps are off) -------------------
-    "cava",
-    "kf6-kimageformats",             # AVIF/HEIC/JXL wallpapers; flagged by DMS's system check
-    "qt6-qtmultimedia",
-    "khal",
-    "cups-pk-helper",
-]
+    # --- what Triton runs (`triton doctor` lists them) ----------------------------
+    "pipewire-utils",                # pw-dump, pw-play, pw-metadata
+    "pulseaudio-utils",              # pactl, parec, paplay
+    "rfkill",                        # airplane mode
+    "efibootmgr",                    # restart into another boot entry
+    "cups-pk-helper",                # printers, through polkit
+    "geoclue2",                      # automatic time zone
 
-["copr:duxlabs/dms"]
-packages = [
-    "dms",
-    "dms-cli",
+    # --- kept from the DMS days (owner decision) -------------------------------
+    "khal",                          # calendar CLI (pulls vdirsyncer)
 ]
 
 ["copr:duxlabs/dux-repo"]
 packages = [
-    "quickshell-git",                # D15. Never alongside the stable quickshell.
-    "dux-greeter",                   # provides dms-greeter
-    "matugen",
-    "dux-search",                    # dsearch.service
-    "dux-gop",                       # dgop
     "ghostty",
-    "material-symbols-fonts",
 ]
 # Packages this COPR may also supply as dependencies of the ones above. Fedora
 # has gtk4-layer-shell 1.3.0 and the COPR builds ghostty against its own copy;
@@ -102,7 +95,6 @@ static = [
 scope = "user"
 target = "niri.service"
 units = [
-    "dms.service",
-    "dsearch.service",
+    "triton.service",                # copied from the Triton image
     "udiskie.service",               # system_files/desktop; udiskie ships no unit
 ]

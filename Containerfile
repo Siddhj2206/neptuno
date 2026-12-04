@@ -1,4 +1,4 @@
-# Neptuno: Fedora base-atomic + niri + DankMaterialShell. See doc/product.md.
+# Neptuno: Fedora base-atomic + niri + Triton. See doc/product.md.
 #
 # Phases run in the order of the RUN blocks below. Packages come before the
 # filesystem overlay so editing system_files/ reuses the package layer.
@@ -7,6 +7,11 @@ FROM scratch AS ctx
 COPY build /build
 COPY system_files /system_files
 COPY flatpaks /flatpaks
+
+# Triton, the shell: its release as files under /usr (and its PAM and GeoClue
+# files in /etc), built by Triton's CI on every commit to its master. Renovate
+# keeps the digest current, so each Triton release reaches the image.
+FROM ghcr.io/siddhj2206/triton:latest@sha256:2b65e8a7566ab664dadd9aac29c9f8aab079270fbf9d87f649fe160e58a9f343 AS triton
 
 # Renovate keeps the digest current; the major is bumped by hand.
 FROM quay.io/fedora-ostree-desktops/base-atomic:45@sha256:15904a050a5f38683e3c35ad6ca1f944900e9c18280af66292cb32704a7d8c24
@@ -29,6 +34,10 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=tmpfs,dst=/boot \
     --mount=type=tmpfs,dst=/tmp \
     /ctx/build/10-packages.sh
+
+# The Triton image is files only (/usr and /etc), made to be copied whole.
+# hadolint ignore=DL3067
+COPY --from=triton / /
 
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=tmpfs,dst=/tmp \
@@ -63,7 +72,7 @@ LABEL org.opencontainers.image.title="${IMAGE_NAME}" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${SHA_HEAD_SHORT}" \
       org.opencontainers.image.created="${IMAGE_CREATED}" \
-      org.opencontainers.image.description="Neptuno: niri and DankMaterialShell on Fedora base-atomic" \
+      org.opencontainers.image.description="Neptuno: niri and Triton on Fedora base-atomic" \
       org.opencontainers.image.source="https://github.com/${IMAGE_VENDOR}/${IMAGE_NAME}" \
       org.opencontainers.image.vendor="${IMAGE_VENDOR}" \
       org.opencontainers.image.licenses="Apache-2.0" \

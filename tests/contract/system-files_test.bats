@@ -19,7 +19,8 @@ REPO="$(cd "$(dirname "${BATS_TEST_FILENAME}")/../.." && pwd)"
 import pathlib, sys, tomllib
 repo = pathlib.Path(sys.argv[1])
 shipped = {p.name for p in (repo / "system_files").rglob("*") if p.is_file()}
-packaged = {"dms.service", "dsearch.service"}
+# Units an image layer ships, not system_files.
+packaged = {"triton.service"}
 for manifest in (repo / "build/packages").glob("*.toml"):
     for item in tomllib.load(manifest.open("rb")).get("wants", []):
         for unit in item["units"]:
@@ -49,21 +50,18 @@ PY
 	[ ! -e "${REPO}/system_files/desktop/usr/etc" ]
 }
 
-@test "every dms include in the skel niri config has a shipped file" {
-	# DMS does not reliably create these itself; a missing file silently drops
-	# its settings because the includes are optional.
-	skel="${REPO}/system_files/desktop/etc/skel/.config/niri"
-	missing=()
-	while IFS= read -r inc; do
-		[ -f "${skel}/${inc}" ] || missing+=("${inc}")
-	done < <(sed -n 's/^include optional=true "\(dms\/[^"]*\)"/\1/p' "${skel}/config.kdl")
-	[ "${#missing[@]}" -eq 0 ] || { echo "missing: ${missing[*]}"; false; }
+@test "the skel niri config includes Triton's files, its base first and Settings last" {
+	config="${REPO}/system_files/desktop/etc/skel/.config/niri/config.kdl"
+	mapfile -t includes < <(sed -n 's/^include \(optional=true \)\?"\([^"]*\)"/\2/p' "${config}")
+	[ "${includes[0]}" = "triton/window-rules.kdl" ]
+	[ "${includes[1]}" = "triton/base.kdl" ]
+	[ "${includes[2]}" = "/usr/share/neptuno/niri/base.kdl" ]
+	[ "${includes[-1]}" = "triton/index.kdl" ]
 }
 
-@test "the seeded DMS settings are valid JSON with no personal paths" {
-	settings="${REPO}/system_files/desktop/etc/skel/.config/dms/settings.json"
-	python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "${settings}"
-	! grep -Eq '/(var/)?home/|@[a-z0-9.-]+\.[a-z]{2,}' "${settings}"
+@test "the greeter is Triton's, with a fallback greetd ships" {
+	grep -Eq '^command = "triton-greeter-session"$' "${REPO}/system_files/desktop/etc/greetd/config.toml"
+	grep -Eq '^agreety ' "${REPO}/system_files/desktop/etc/greetd/triton-fallback"
 }
 
 @test "render-niri-skel puts a commented copy of base.kdl in the skel config" {
@@ -134,11 +132,6 @@ PW
 	local conf="${REPO}/system_files/desktop/usr/share/neptuno/ghostty/base.conf"
 	grep -Eq '^shell-integration-features *=' "${conf}"
 	! grep -E '^shell-integration-features *=' "${conf}" | grep -qw sudo
-}
-
-@test "DMS escalates through sudo, since SELinux blocks run0 from running usermod and restorecon" {
-	local env="${REPO}/system_files/desktop/usr/lib/environment.d/90-neptuno-desktop.conf"
-	grep -Eq '^DMS_PRIVESC=sudo$' "${env}"
 }
 
 @test "topgrade upgrades Nix through nx, since its own step ignores the moved pin" {

@@ -72,12 +72,30 @@ else
 	fail "systemd-analyze verify:"$'\n'"${out}"
 fi
 
-# The default niri config, with every DMS include, is valid.
-if out="$(niri validate -c /etc/skel/.config/niri/config.kdl 2>&1)"; then
-	pass "niri validate /etc/skel/.config/niri/config.kdl"
+# The default niri config, with Triton's files, is valid, and so is the
+# greeter's.
+for conf in /etc/skel/.config/niri/config.kdl /etc/greetd/triton-niri.kdl; do
+	if out="$(niri validate -c "${conf}" 2>&1)"; then
+		pass "niri validate ${conf}"
+	else
+		fail "niri validate ${conf}:"$'\n'"${out}"
+	fi
+done
+
+# Triton runs, finds its PAM file, and starts with niri for every user.
+if triton --version >/dev/null 2>&1; then
+	pass "triton $(triton --version | awk '{print $2}')"
 else
-	fail "niri validate:"$'\n'"${out}"
+	fail "triton does not run"
 fi
+for f in /etc/pam.d/triton-lock /usr/lib/systemd/user/triton.service \
+	/etc/skel/.config/niri/triton/binds.kdl /etc/skel/.config/niri/triton/base.kdl; do
+	if [[ -e "${f}" ]]; then
+		pass "${f}"
+	else
+		fail "${f} is missing"
+	fi
+done
 
 # Sudoers drop-ins parse, and the default login shell is fish.
 if out="$(visudo -cq 2>&1)"; then

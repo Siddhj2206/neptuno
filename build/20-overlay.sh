@@ -4,7 +4,7 @@
 set -euo pipefail
 
 echo "::group:: Overlay system files"
-# shared/ is everything a second image could reuse; desktop/ is niri, DMS and
+# shared/ is everything a second image could reuse; desktop/ is niri, Triton and
 # greeter wiring. desktop/ lands last, so it wins on a shared path.
 rsync -rlK /ctx/system_files/shared/ /
 rsync -rlK /ctx/system_files/desktop/ /
