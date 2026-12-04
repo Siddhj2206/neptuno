@@ -364,8 +364,9 @@ backends anyway; the Simple Scan Flatpak uses its own).
 
 ### 6.1 Boot to desktop
 
-`greetd.service` runs `triton-greeter-session` as the sysusers-provided
-`greeter` user on VT1: Triton's login screen in a niri of its own
+`greetd.service` runs `triton-greeter-session` as the greetd package's
+sysusers-provided `greetd` user on VT1 (the `greeter` user came with
+dux-greeter): Triton's login screen in a niri of its own
 (`/etc/greetd/triton-niri.kdl`, copied from Triton at build time). If it fails
 to start, the script runs `/etc/greetd/triton-fallback` (`agreety`, greetd's
 text greeter). After login, the niri session starts `niri.service`.
