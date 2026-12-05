@@ -1,13 +1,22 @@
 # Daily check for the stale-update warning, which a path unit cannot see.
+# Started with the graphical session, so the first check comes ten minutes
+# into it, not ten minutes after a user manager that may predate the desktop.
 [Unit]
 Description=Check daily for an overdue system update
+# Default timer dependencies add Before=timers.target (before basic.target),
+# which would cycle with After=graphical-session.target.
+DefaultDependencies=no
 # Not for system accounts such as the greeter, whose session also runs user units.
 ConditionUser=!@system
+PartOf=graphical-session.target
+After=graphical-session.target
+Conflicts=shutdown.target
+Before=shutdown.target
 
 [Timer]
-OnStartupSec=10min
+OnActiveSec=10min
 OnCalendar=daily
 Persistent=true
 
 [Install]
-WantedBy=timers.target
+WantedBy=graphical-session.target

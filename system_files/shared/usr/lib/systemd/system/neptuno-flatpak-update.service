@@ -1,3 +1,5 @@
+# Started hourly by its timer; /usr/libexec/neptuno/flatpak-update runs the
+# update only when the last successful one is a day old.
 [Unit]
 Description=Update system Flatpaks
 Wants=network-online.target
@@ -6,8 +8,7 @@ ConditionACPower=true
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/flatpak update --system -y --noninteractive
-ExecStart=/usr/bin/flatpak uninstall --system -y --noninteractive --unused
+ExecStart=/usr/libexec/neptuno/flatpak-update
 Nice=19
 IOSchedulingClass=idle
 CPUWeight=20

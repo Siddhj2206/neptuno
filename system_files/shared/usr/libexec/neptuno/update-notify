@@ -1,8 +1,10 @@
 #!/usr/bin/bash
 # Notify about system updates without nagging (doc/product.md section 10):
-#   - a staged deployment more than STAGED_DAYS newer than the booted one
-#   - nothing staged and the booted image older than STALE_DAYS, which means
-#     the daily build or the update timer has been failing
+#   - a staged deployment more than STAGED_DAYS newer than the booted one,
+#     announced once per staged checksum
+#   - the newest image on the machine (booted or staged) older than
+#     STALE_DAYS, which means the daily build or the update timer has been
+#     failing; an old staged deployment does not hide that
 # rpm-ostree reads deployment state over D-Bus, so this needs no root.
 set -euo pipefail
 
@@ -18,16 +20,31 @@ seen_file="${XDG_STATE_HOME:-${HOME}/.local/state}/neptuno/update-notified"
 now="$(date +%s)"
 day=86400
 
-if ((staged > 0)); then
-	if (((staged - booted) / day >= STAGED_DAYS)) && [[ "$(cat "${seen_file}" 2>/dev/null)" != "${staged_id}" ]]; then
+status_rc=0
+
+if ((staged > 0)) && (((staged - booted) / day >= STAGED_DAYS)) &&
+	[[ "$(cat "${seen_file}" 2>/dev/null)" != "${staged_id}" ]]; then
+	# Recorded only once the notification is delivered, so a session whose
+	# notification server is not up yet hears about it on the next run.
+	if notify-send --app-name=Neptuno --icon=system-software-update \
+		"System update ready" \
+		"An update is staged. It is applied the next time you restart."; then
 		mkdir -p "$(dirname "${seen_file}")"
 		printf '%s\n' "${staged_id}" >"${seen_file}"
-		notify-send --app-name=Neptuno --icon=system-software-update \
-			"System update ready" \
-			"An update is staged. It is applied the next time you restart."
+	else
+		echo "Could not deliver the staged-update notification" >&2
+		status_rc=1
 	fi
-elif (((now - booted) / day >= STALE_DAYS)); then
-	notify-send --app-name=Neptuno --icon=dialog-warning --urgency=critical \
-		"System updates are stalled" \
-		"No update has been staged for $(((now - booted) / day)) days. Check 'systemctl status bootc-fetch-apply-updates'."
 fi
+
+newest=$((staged > booted ? staged : booted))
+if (((now - newest) / day >= STALE_DAYS)); then
+	if ! notify-send --app-name=Neptuno --icon=dialog-warning --urgency=critical \
+		"System updates are stalled" \
+		"The newest system image is $(((now - newest) / day)) days old. Check 'systemctl status bootc-fetch-apply-updates'."; then
+		echo "Could not deliver the stale-update notification" >&2
+		status_rc=1
+	fi
+fi
+
+exit "${status_rc}"

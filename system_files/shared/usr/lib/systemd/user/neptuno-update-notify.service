@@ -2,6 +2,9 @@
 Description=Tell the user about a staged or overdue system update
 # Not for system accounts such as the greeter, whose session also runs user units.
 ConditionUser=!@system
+# notify-send needs the session's notification server (Triton).
+Requisite=graphical-session.target
+After=graphical-session.target triton.service
 
 [Service]
 Type=oneshot

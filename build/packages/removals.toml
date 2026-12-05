@@ -46,7 +46,8 @@ disabled = [
     # Boot path and idle wakeups (17.3).
     "NetworkManager-wait-online.service",
     "flatpak-appstream-refresh.service",
-    "fedora-atomic-desktop-appstream-cache-refresh.service",  # 12.7 s at boot; neptuno-appstream-refresh.timer replaces it
+    "fedora-atomic-desktop-appstream-cache-refresh.service",  # 12.7 s at boot; neptuno-flatpak-update refreshes appstream
+    "fedora-atomic-desktop-mandb-update.service",  # 4-9 s before graphical.target; neptuno-mandb-update.timer replaces it
     "dnf-makecache.timer",
     "raid-check.timer",
     "rpm-ostree-countme.timer",

@@ -11,14 +11,38 @@
 # accounts only (/etc/passwd, never a directory service), homes only under
 # /home or /var/home, nothing that already exists (including a dangling
 # symlink), and one bad account never stops the others.
+#
+# A home is built in a private sibling directory and renamed into place only
+# once it is complete, so an interrupted run leaves no half-seeded home that
+# the next boot would then skip.
 set -uo pipefail
 
+# Fill a fresh directory from /etc/skel and hand it to the account.
+seed_home() {
+	local dir="$1" uid="$2" gid="$3"
+	cp -a /etc/skel/. "${dir}/" || return 1
+	# cp -a copies /etc/skel's own mode (0755) onto the directory.
+	chmod 0700 -- "${dir}" || return 1
+	chown -R --no-dereference "${uid}:${gid}" -- "${dir}" || return 1
+	# Label it before it gets its real name: the temporary name sits in the
+	# same directory, so it matches the same home-directory contexts.
+	if command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled; then
+		restorecon -RF -- "$(realpath -- "${dir}")" || return 1
+	fi
+}
+
 create_home() {
-	local user="$1" uid="$2" gid="$3" home="$4"
-	install -d -m 0700 -o "${uid}" -g "${gid}" -- "${home}" || return 1
-	cp -a /etc/skel/. "${home}/" || return 1
-	chown -R --no-dereference "${uid}:${gid}" -- "${home}" || return 1
-	restorecon -R -- "$(realpath -- "${home}")" 2>/dev/null || true
+	local user="$1" uid="$2" gid="$3" home="$4" tmp
+	tmp="$(mktemp -d -p "$(dirname -- "${home}")" ".neptuno-home.XXXXXX")" || return 1
+	# Never replace something that appeared meanwhile: -n leaves the source in
+	# place when the destination exists, which the check below catches.
+	if ! seed_home "${tmp}" "${uid}" "${gid}" ||
+		[[ -e "${home}" || -L "${home}" ]] ||
+		! mv -T -n -- "${tmp}" "${home}" ||
+		[[ -e "${tmp}" ]]; then
+		rm -rf --one-file-system -- "${tmp}"
+		return 1
+	fi
 	echo "Created ${home} for ${user} from /etc/skel"
 }
 

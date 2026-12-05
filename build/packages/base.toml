@@ -128,8 +128,8 @@ system = [
     "neptuno-ensure-homes.service",   # homes Anaconda's bootc install leaves missing
     "bootc-fetch-apply-updates.timer",
     "neptuno-flatpak-preinstall.timer",
-    "neptuno-flatpak-update.timer",
-    "neptuno-appstream-refresh.timer",
+    "neptuno-flatpak-update.timer",   # hourly check, daily update; also refreshes appstream
+    "neptuno-mandb-update.timer",     # the man index, after boot instead of on it
 ]
 disabled = [
     "lm_sensors.service",            # loads modules from an empty sysconfig; a no-op

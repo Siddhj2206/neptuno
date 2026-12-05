@@ -11,7 +11,7 @@ info:
     jq . /usr/share/neptuno/image-info.json
     rpm-ostree status
     powerprofilesctl get 2>/dev/null || true
-    echo "CanHibernate: $(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanHibernate 2>/dev/null || echo unknown)"
+    echo "CanHibernate: $(busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanHibernate 2>/dev/null | sed -n 's/^s "\(.*\)"$/\1/p' | grep . || echo unknown)"
     echo "Lockdown: $(cat /sys/kernel/security/lockdown 2>/dev/null || echo unknown)"
 
 # Packages added or removed between the booted and the staged or previous deployment
@@ -27,30 +27,48 @@ config-diff:
     done
 
 # Put the image's default config back for an app (niri, ghostty, topgrade, or all); yours is kept as <name>.bak-<time>
+[positional-arguments]
 refresh-config app:
     #!/usr/bin/bash
     set -euo pipefail
+    want="$1"
     skel=/etc/skel/.config
     mapfile -t known < <(find "${skel}" -mindepth 1 -maxdepth 1 ! -type l -printf '%f\n' | sed 's/\.toml$//' | sort)
-    if [[ "{{ app }}" == all ]]; then
+    if [[ "${want}" == all ]]; then
         apps=("${known[@]}")
-    elif printf '%s\n' "${known[@]}" | grep -qx -- "{{ app }}"; then
-        apps=("{{ app }}")
+    elif printf '%s\n' "${known[@]}" | grep -qxF -- "${want}"; then
+        apps=("${want}")
     else
-        echo "Unknown app '{{ app }}'. Choose one of: ${known[*]} all" >&2
+        echo "Unknown app '${want}'. Choose one of: ${known[*]} all" >&2
         exit 1
     fi
     stamp="$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "${HOME}/.config"
     for app in "${apps[@]}"; do
         name="${app}"; [[ -e "${skel}/${name}" ]] || name="${app}.toml"
+        source="${skel}/${name}"
         target="${HOME}/.config/${name}"
-        if [[ -e "${target}" ]]; then
+        # Copy the default next to the target first; yours moves aside only
+        # once the replacement is complete.
+        staged="$(mktemp -d "${HOME}/.config/.${name}.neptuno.XXXXXX")"
+        trap 'rm -rf -- "${staged}"' EXIT
+        if ! cp -a -- "${source}" "${staged}/${name}"; then
+            echo "Could not copy ${source}; ${name} is unchanged" >&2
+            exit 1
+        fi
+        if [[ -e "${target}" || -L "${target}" ]]; then
             backup="${target}.bak-${stamp}"; n=1
-            while [[ -e "${backup}" ]]; do backup="${target}.bak-${stamp}-$((n++))"; done
-            mv "${target}" "${backup}"
+            while true; do
+                if [[ ! -e "${backup}" && ! -L "${backup}" ]] && mv -T -n -- "${target}" "${backup}" && [[ ! -e "${target}" && ! -L "${target}" ]]; then
+                    break
+                fi
+                backup="${target}.bak-${stamp}-$((n++))"
+            done
             echo "Saved your ${name} as ${backup}"
         fi
-        cp -a "${skel}/${name}" "${target}"
+        mv -T -- "${staged}/${name}" "${target}"
+        rm -rf -- "${staged}"
+        trap - EXIT
         echo "Restored ${name} from the image defaults"
     done
 

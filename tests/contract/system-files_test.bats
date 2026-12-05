@@ -113,9 +113,27 @@ PW
 	run bash "${root}/run.sh"
 	[ "${status}" -eq 0 ]
 	[ -f "${root}/var/home/ok/.config/f" ]
+	# cp -a would give the home /etc/skel's 0755.
+	[ "$(stat -c %a "${root}/var/home/ok")" = 700 ]
 	[ -L "${root}/var/home/dangling" ]
 	[ ! -e "${root}/opt/outside" ]
 	[ ! -e "${root}/var/home/svc" ]
+	# The staging directory is renamed into place, not left behind.
+	[ -z "$(find "${root}/var/home" -maxdepth 1 -name '.neptuno-home.*')" ]
+}
+
+@test "ensure-homes leaves nothing behind when seeding a home fails" {
+	root="${BATS_TEST_TMPDIR}"
+	mkdir -p "${root}/var/home"
+	printf 'ok:x:%s:%s::%s/var/home/ok:/usr/bin/fish\n' "$(id -u)" "$(id -g)" "${root}" >"${root}/passwd"
+	# A skel that does not exist makes the copy fail.
+	sed -e "s|</etc/passwd|<${root}/passwd|" -e "s|/etc/skel|${root}/missing|g" \
+		-e "s|\\^/(var/)?home/|^${root}/(var/)?home/|" \
+		"${REPO}/system_files/shared/usr/libexec/neptuno/ensure-homes" >"${root}/run.sh"
+	run bash "${root}/run.sh"
+	[ "${status}" -eq 1 ]
+	[ ! -e "${root}/var/home/ok" ]
+	[ -z "$(ls -A "${root}/var/home")" ]
 }
 
 @test "greetd authenticates with password-auth so pam_oo7 gets the password" {
@@ -144,6 +162,11 @@ PW
 	local conf="${REPO}/system_files/desktop/etc/skel/.config/topgrade.toml"
 	grep -Eq '^disable = \[.*"nix"' "${conf}"
 	grep -Eq '^"[^"]+" = "nx upgrade"$' "${conf}"
+}
+
+@test "the initramfs check fails when lsinitrd fails instead of piping it into grep" {
+	! grep -Eq 'lsinitrd[^|]*\|' "${REPO}/build/50-initramfs.sh"
+	grep -q 'contents="$(lsinitrd "${image}")"' "${REPO}/build/50-initramfs.sh"
 }
 
 @test "the initramfs is rebuilt without NVIDIA drivers after the firmware is removed" {
@@ -186,4 +209,206 @@ PW
 	grep -qx 'download-buffer-size = 67108864' "${REPO}/system_files/shared/usr/share/neptuno/nix/nix.conf"
 	grep -qF '!include /usr/share/neptuno/nix/nix.conf' "${REPO}/build/20-overlay.sh"
 	[ ! -e "${REPO}/system_files/shared/etc/nix/nix.conf" ]
+}
+
+# A directory of stub commands, first on PATH. Each stub logs its arguments.
+stub() {
+	local name="$1" body="$2"
+	mkdir -p "${BATS_TEST_TMPDIR}/bin"
+	printf '#!/usr/bin/bash\necho "%s $*" >>"%s/calls"\n%s\n' \
+		"${name}" "${BATS_TEST_TMPDIR}" "${body}" >"${BATS_TEST_TMPDIR}/bin/${name}"
+	chmod +x "${BATS_TEST_TMPDIR}/bin/${name}"
+}
+
+# rpm-ostree status --json with a booted and an optional staged deployment,
+# each given as days ago.
+deployments() {
+	local booted="$1" staged="${2:-}" now
+	now="$(date +%s)"
+	local json="{\"deployments\":[{\"booted\":true,\"timestamp\":$((now - booted * 86400))}"
+	[[ -n "${staged}" ]] && json+=",{\"staged\":true,\"checksum\":\"abc\",\"timestamp\":$((now - staged * 86400))}"
+	stub rpm-ostree "echo '${json}]}'"
+}
+
+@test "update-notify records a staged update only once the notification is delivered" {
+	export XDG_STATE_HOME="${BATS_TEST_TMPDIR}/state" PATH="${BATS_TEST_TMPDIR}/bin:${PATH}"
+	deployments 10 1
+	stub notify-send 'exit 1'
+	run "${REPO}/system_files/shared/usr/libexec/neptuno/update-notify"
+	[ "${status}" -ne 0 ]
+	[ ! -e "${XDG_STATE_HOME}/neptuno/update-notified" ]
+
+	stub notify-send 'exit 0'
+	run "${REPO}/system_files/shared/usr/libexec/neptuno/update-notify"
+	[ "${status}" -eq 0 ]
+	[ "$(cat "${XDG_STATE_HOME}/neptuno/update-notified")" = abc ]
+
+	# Announced once.
+	rm "${BATS_TEST_TMPDIR}/calls"
+	run "${REPO}/system_files/shared/usr/libexec/neptuno/update-notify"
+	[ "${status}" -eq 0 ]
+	! grep -q '^notify-send' "${BATS_TEST_TMPDIR}/calls" 2>/dev/null
+}
+
+@test "update-notify warns about stalled updates even with an old staged deployment" {
+	export XDG_STATE_HOME="${BATS_TEST_TMPDIR}/state" PATH="${BATS_TEST_TMPDIR}/bin:${PATH}"
+	mkdir -p "${XDG_STATE_HOME}/neptuno"
+	echo abc >"${XDG_STATE_HOME}/neptuno/update-notified"
+	stub notify-send 'exit 0'
+	deployments 40 20
+	run "${REPO}/system_files/shared/usr/libexec/neptuno/update-notify"
+	[ "${status}" -eq 0 ]
+	grep -q 'System updates are stalled' "${BATS_TEST_TMPDIR}/calls"
+
+	# A recent staged image means updates are flowing.
+	rm "${BATS_TEST_TMPDIR}/calls"
+	deployments 40 1
+	run "${REPO}/system_files/shared/usr/libexec/neptuno/update-notify"
+	[ "${status}" -eq 0 ]
+	! grep -q 'stalled' "${BATS_TEST_TMPDIR}/calls"
+}
+
+@test "the update notifier runs with the graphical session, not before it" {
+	local dir="${REPO}/system_files/shared/usr/lib/systemd/user"
+	for unit in neptuno-update-notify.path neptuno-update-notify.timer; do
+		grep -qx 'WantedBy=graphical-session.target' "${dir}/${unit}"
+		grep -qx 'PartOf=graphical-session.target' "${dir}/${unit}"
+		! grep -q 'default.target' "${dir}/${unit}"
+	done
+	grep -qx 'Requisite=graphical-session.target' "${dir}/neptuno-update-notify.service"
+	grep -qx 'After=graphical-session.target triton.service' "${dir}/neptuno-update-notify.service"
+}
+
+# A copy of a root script with its fixed paths moved under the test root.
+sandboxed() {
+	local script="$1"
+	sed -e "s|/var/lib/neptuno|${BATS_TEST_TMPDIR}/state|g" \
+		-e "s|/usr/share/flatpak/|${BATS_TEST_TMPDIR}/usr/|g" \
+		-e "s|/etc/flatpak/|${BATS_TEST_TMPDIR}/etc/|g" \
+		"${REPO}/system_files/shared/usr/libexec/neptuno/${script}" >"${BATS_TEST_TMPDIR}/${script}"
+	echo "${BATS_TEST_TMPDIR}/${script}"
+}
+
+@test "flatpak-preinstall keys its stamp on both preinstall.d directories" {
+	export PATH="${BATS_TEST_TMPDIR}/bin:${PATH}"
+	stub flatpak 'exit 0'
+	mkdir -p "${BATS_TEST_TMPDIR}/usr/preinstall.d" "${BATS_TEST_TMPDIR}/etc/preinstall.d"
+	echo a >"${BATS_TEST_TMPDIR}/usr/preinstall.d/neptuno.preinstall"
+	script="$(sandboxed flatpak-preinstall)"
+
+	run bash "${script}"
+	[ "${status}" -eq 0 ]
+	[ "$(grep -c '^flatpak preinstall' "${BATS_TEST_TMPDIR}/calls")" -eq 1 ]
+	# Unchanged: exits before calling flatpak.
+	run bash "${script}"
+	[ "$(grep -c '^flatpak preinstall' "${BATS_TEST_TMPDIR}/calls")" -eq 1 ]
+	# A machine's own list in /etc counts too.
+	echo b >"${BATS_TEST_TMPDIR}/etc/preinstall.d/local.preinstall"
+	run bash "${script}"
+	[ "$(grep -c '^flatpak preinstall' "${BATS_TEST_TMPDIR}/calls")" -eq 2 ]
+}
+
+@test "flatpak-preinstall writes no stamp when flatpak fails" {
+	export PATH="${BATS_TEST_TMPDIR}/bin:${PATH}"
+	stub flatpak 'exit 1'
+	mkdir -p "${BATS_TEST_TMPDIR}/usr/preinstall.d"
+	echo a >"${BATS_TEST_TMPDIR}/usr/preinstall.d/neptuno.preinstall"
+	run bash "$(sandboxed flatpak-preinstall)"
+	[ "${status}" -ne 0 ]
+	[ ! -e "${BATS_TEST_TMPDIR}/state/flatpak-preinstall.stamp" ]
+}
+
+@test "flatpak-update runs once a day and stamps only a successful run" {
+	export PATH="${BATS_TEST_TMPDIR}/bin:${PATH}"
+	script="$(sandboxed flatpak-update)"
+	stamp="${BATS_TEST_TMPDIR}/state/flatpak-update.stamp"
+
+	stub flatpak 'exit 1'
+	run bash "${script}"
+	[ "${status}" -ne 0 ]
+	[ ! -e "${stamp}" ]
+
+	stub flatpak 'exit 0'
+	run bash "${script}"
+	[ "${status}" -eq 0 ]
+	[ -f "${stamp}" ]
+	grep -q '^flatpak uninstall' "${BATS_TEST_TMPDIR}/calls"
+	updates() { grep -c '^flatpak update' "${BATS_TEST_TMPDIR}/calls"; }
+	[ "$(updates)" -eq 2 ]
+
+	# Due again only after a day.
+	run bash "${script}"
+	[ "$(updates)" -eq 2 ]
+	touch -d '25 hours ago' "${stamp}"
+	run bash "${script}"
+	[ "$(updates)" -eq 3 ]
+	# A stamp from the future (clock moved back) does not block updates.
+	touch -d 'tomorrow' "${stamp}"
+	run bash "${script}"
+	[ "$(updates)" -eq 4 ]
+}
+
+@test "the Flatpak update timer retries hourly, so a day skipped on battery is not lost" {
+	local timer="${REPO}/system_files/shared/usr/lib/systemd/system/neptuno-flatpak-update.timer"
+	local service="${REPO}/system_files/shared/usr/lib/systemd/system/neptuno-flatpak-update.service"
+	grep -qx 'OnCalendar=hourly' "${timer}"
+	grep -qx 'ConditionACPower=true' "${service}"
+	grep -qx 'ExecStart=/usr/libexec/neptuno/flatpak-update' "${service}"
+	# flatpak update refreshes appstream itself.
+	[ ! -e "${REPO}/system_files/shared/usr/lib/systemd/system/neptuno-appstream-refresh.timer" ]
+	! grep -q 'neptuno-appstream-refresh' "${REPO}"/build/packages/*.toml
+}
+
+@test "the man index is rebuilt after boot, not on the way to graphical.target" {
+	grep -q '"fedora-atomic-desktop-mandb-update.service"' "${REPO}/build/packages/removals.toml"
+	grep -q '"neptuno-mandb-update.timer"' "${REPO}/build/packages/base.toml"
+	local dir="${REPO}/system_files/shared/usr/lib/systemd/system"
+	grep -qx 'WantedBy=timers.target' "${dir}/neptuno-mandb-update.timer"
+	! grep -q '^\[Install\]' "${dir}/neptuno-mandb-update.service"
+	grep -qx 'IOSchedulingClass=idle' "${dir}/neptuno-mandb-update.service"
+}
+
+@test "the session environment forces no portal and configures qt6ct for Qt 6" {
+	local env="${REPO}/system_files/desktop/usr/lib/environment.d/90-neptuno-desktop.conf"
+	! grep -q '^GTK_USE_PORTAL=' "${env}"
+	grep -qx 'QT_QPA_PLATFORMTHEME=qt6ct' "${env}"
+	grep -qx 'QT_QPA_PLATFORMTHEME_QT6=qt6ct' "${env}"
+}
+
+@test "niri's own portals.conf is used; Fedora's niri routes Secret to oo7 first" {
+	[ ! -e "${REPO}/system_files/desktop/etc/xdg-desktop-portal/niri-portals.conf" ]
+}
+
+@test "neptuno refresh-config takes its argument as data and keeps your config on a failed copy" {
+	local skel="${BATS_TEST_TMPDIR}/skel"
+	mkdir -p "${skel}/app" "${BATS_TEST_TMPDIR}/home/.config/app"
+	echo default >"${skel}/app/conf"
+	echo mine >"${BATS_TEST_TMPDIR}/home/.config/app/conf"
+	sed "s|/etc/skel/.config|${skel}|" "${REPO}/system_files/shared/usr/share/neptuno/justfile" >"${BATS_TEST_TMPDIR}/justfile"
+	export HOME="${BATS_TEST_TMPDIR}/home"
+
+	run just --justfile "${BATS_TEST_TMPDIR}/justfile" refresh-config "\$(touch ${BATS_TEST_TMPDIR}/pwned)"
+	[ "${status}" -ne 0 ]
+	[ ! -e "${BATS_TEST_TMPDIR}/pwned" ]
+
+	# An unreadable default: yours stays where it is.
+	chmod 000 "${skel}/app/conf"
+	run just --justfile "${BATS_TEST_TMPDIR}/justfile" refresh-config app
+	chmod 644 "${skel}/app/conf"
+	if [ "$(id -u)" -ne 0 ]; then
+		[ "${status}" -ne 0 ]
+		[ "$(cat "${HOME}/.config/app/conf")" = mine ]
+		[ -z "$(ls -A "${HOME}/.config" | grep -v '^app$')" ]
+	fi
+
+	run just --justfile "${BATS_TEST_TMPDIR}/justfile" refresh-config app
+	[ "${status}" -eq 0 ]
+	[ "$(cat "${HOME}/.config/app/conf")" = default ]
+	[ "$(cat "${HOME}"/.config/app.bak-*/conf)" = mine ]
+}
+
+@test "neptuno info reads CanHibernate with a method call, which is what logind exports" {
+	grep -q 'busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanHibernate' \
+		"${REPO}/system_files/shared/usr/share/neptuno/justfile"
+	! grep -q 'get-property .*CanHibernate' "${REPO}/system_files/shared/usr/share/neptuno/justfile"
 }

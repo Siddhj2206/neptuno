@@ -116,6 +116,15 @@ Enable explicitly, never by applying presets, and never mask.
   base's was generated before our removals and without
   `dracut.conf.d/90-neptuno.conf`. Anything that should change what boots
   (drivers, firmware, dracut modules) goes in that conf, not a removal alone.
+- **Background jobs stay off the boot path**: a base unit wanted by
+  `multi-user.target` that does maintenance (appstream, mandb) goes in
+  `removals.toml`'s `disabled` list, and a low-priority timer replaces it if
+  the work still matters. A daily job with `ConditionACPower=true` needs an
+  hourly timer plus a last-success stamp (`flatpak-update`), or a day on
+  battery skips a whole day. `flatpak update` with no refs already refreshes
+  appstream. User units that notify are wanted by `graphical-session.target`,
+  not `default.target`, and record "already told" only after `notify-send`
+  succeeds.
 - **Cleanup**: Fedora 45 keeps repo files in `/usr/share/dnf5/repos.d` as well
   as `/etc/yum.repos.d`; sweep both or COPRs ship enabled.
 

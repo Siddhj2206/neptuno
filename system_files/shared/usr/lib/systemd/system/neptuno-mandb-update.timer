@@ -1,0 +1,8 @@
+[Unit]
+Description=Update the man page index after boot
+
+[Timer]
+OnBootSec=10min
+
+[Install]
+WantedBy=timers.target

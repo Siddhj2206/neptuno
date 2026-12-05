@@ -1,0 +1,29 @@
+#!/usr/bin/bash
+# Update system Flatpaks at most once a day. The timer checks hourly, and the
+# unit skips itself on battery, so a day missed on battery is caught up within
+# an hour of plugging in rather than a day later. The stamp records the last
+# successful run only, so a failure retries on the next tick.
+#
+# `flatpak update` with no refs also refreshes every remote's appstream data,
+# so no separate appstream job is needed.
+set -euo pipefail
+
+STATE_DIR=/var/lib/neptuno
+STAMP="${STATE_DIR}/flatpak-update.stamp"
+INTERVAL=$((24 * 3600))
+
+now="$(date +%s)"
+if [[ -f "${STAMP}" ]]; then
+	last="$(stat -c %Y -- "${STAMP}")"
+	# A stamp from the future (the clock moved back) counts as stale.
+	if ((last <= now && now - last < INTERVAL)); then
+		echo "Flatpaks were updated $(((now - last) / 3600)) h ago; nothing to do."
+		exit 0
+	fi
+fi
+
+flatpak update --system -y --noninteractive
+flatpak uninstall --system -y --noninteractive --unused
+
+install -d -m 0755 "${STATE_DIR}"
+touch -- "${STAMP}"

@@ -1,15 +1,41 @@
 #!/usr/bin/bash
-# Install the Flatpaks named in /usr/share/flatpak/preinstall.d. A stamp keyed
-# on the lists' content is written only on success, so a failed run retries on
-# the next timer tick and a changed list applies on a later boot.
+# Install the Flatpaks named in the preinstall.d lists flatpak reads (the
+# image's in /usr/share, a machine's own in /etc). A stamp keyed on the lists'
+# names and content is written only on success, so a failed run retries on the
+# next timer tick and a changed list applies on a later boot.
 set -euo pipefail
 
 STATE_DIR=/var/lib/neptuno
 STAMP="${STATE_DIR}/flatpak-preinstall.stamp"
+LIST_DIRS=(/usr/share/flatpak/preinstall.d /etc/flatpak/preinstall.d)
 
-hash="$(cat /usr/share/flatpak/preinstall.d/*.preinstall 2>/dev/null | sha256sum | cut -d' ' -f1)"
+list_preinstall_paths() {
+	local dir
+	for dir in "${LIST_DIRS[@]}"; do
+		[[ -d "${dir}" ]] || continue
+		find -L "${dir}" -mindepth 1 -maxdepth 1 -type f -name '*.preinstall' -print0
+	done
+}
+
+preinstall_paths=()
+while IFS= read -r -d '' list; do
+	preinstall_paths+=("${list}")
+done < <(list_preinstall_paths)
+# Propagate enumeration failure explicitly rather than hashing partial output.
+wait $!
+
+if ((${#preinstall_paths[@]} > 0)); then
+	mapfile -d '' -t preinstall_paths < <(printf '%s\0' "${preinstall_paths[@]}" | sort -z)
+fi
+
+hash="$(
+	for list in "${preinstall_paths[@]}"; do
+		printf '%s\0' "${list}"
+		cat -- "${list}"
+	done | sha256sum | cut -d' ' -f1
+)"
 if [[ -f "${STAMP}" && "$(cat "${STAMP}")" == "${hash}" ]]; then
-	echo "Flatpak preinstall list unchanged; nothing to do."
+	echo "Flatpak preinstall lists unchanged; nothing to do."
 	exit 0
 fi
 

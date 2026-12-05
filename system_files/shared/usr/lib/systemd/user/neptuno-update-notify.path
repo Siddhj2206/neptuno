@@ -1,11 +1,19 @@
-# bootc writes this file when it stages a deployment.
+# bootc writes this file when it stages a deployment. Bound to the graphical
+# session, so it only fires once the shell's notification server is there.
 [Unit]
 Description=Watch for a staged system update
+# Default path dependencies add Before=paths.target (before basic.target),
+# which would cycle with After=graphical-session.target.
+DefaultDependencies=no
 # Not for system accounts such as the greeter, whose session also runs user units.
 ConditionUser=!@system
+PartOf=graphical-session.target
+After=graphical-session.target
+Conflicts=shutdown.target
+Before=shutdown.target
 
 [Path]
 PathChanged=/run/ostree/staged-deployment
 
 [Install]
-WantedBy=default.target
+WantedBy=graphical-session.target

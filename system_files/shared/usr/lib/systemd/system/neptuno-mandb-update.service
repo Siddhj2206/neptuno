@@ -1,0 +1,17 @@
+# Replaces fedora-atomic-desktop-mandb-update.service, which base-atomic wants
+# from multi-user.target and so delays graphical.target (17.3). A new
+# deployment's man pages arrive only with a reboot, so once per boot, after
+# the desktop is up, keeps apropos and man completion current.
+[Unit]
+Description=Update the man page index
+Documentation=man:mandb(8)
+ConditionPathIsReadWrite=/var
+After=local-fs.target
+
+[Service]
+Type=oneshot
+Environment=MAN_NO_LOCALE_WARNING=1
+ExecStart=/usr/bin/mandb -q
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=20

@@ -134,7 +134,9 @@ flatpak 1.18.4, systemd 262) lints clean unmodified.
   idle wakeups (section 17.3): `NetworkManager-wait-online.service`,
   `dnf-makecache.timer`, `raid-check.timer`, `rpm-ostree-countme.timer` and
   `unbound-anchor.timer`. `flatpak-appstream-refresh.service` is not enabled
-  at boot either.
+  at boot either. Added 2026-12-05: `fedora-atomic-desktop-mandb-update.service`
+  (4-9 s before `graphical.target`); `neptuno-mandb-update.timer` rebuilds the
+  man index ten minutes after boot instead (17.3).
 
 ## 5. Packages
 
@@ -434,6 +436,11 @@ precedence **unverified**) with `Secret=oo7-portal;`, and drop it once Fedora's
 niri carries the upstream line. S3 checks both the override and the no-override
 case. Consider reporting the stale line against Fedora's niri package.
 
+**Amended 2026-12-05:** Fedora's `niri-26.04-3.fc45` ships
+`org.freedesktop.impl.portal.Secret=oo7-portal;gnome-keyring;` (read on the
+laptop), so oo7 comes first and the override is gone. Its `default`, Access
+and Notification lines matched the override already.
+
 **Global shortcuts (the GlobalShortcuts portal).** State as of 2026-11-11:
 
 - Not in any niri release. v26.04 (2026-04-25) is the latest; Fedora 45 has
@@ -586,7 +593,11 @@ CSS, qt6ct and KDE colours, a ghostty theme, niri's colours). The image ships:
 - adw-gtk3 as the default theme, set in `/etc/gtk-3.0` and `/etc/gtk-4.0` (GTK
   doesn't read `/usr/share`)
 - the gschema override
-- `QT_QPA_PLATFORMTHEME=qt6ct` via environment.d
+- `QT_QPA_PLATFORMTHEME=qt6ct` (with `QT_QPA_PLATFORMTHEME_QT6=qt6ct` alongside)
+  via environment.d: Fedora's Qt 6 `QGuiApplication` reads the unsuffixed
+  variable to load qt6ct. `GTK_USE_PORTAL` is not set: Flatpak GTK apps use
+  portals on their own, and forcing them on host GTK 3 apps is slower and breaks
+  some.
 - a qt6ct seed in `/etc/xdg/qt6ct`
 
 qt6ct copies its seed into the user's config only once, so seed changes never
@@ -771,8 +782,10 @@ nixpkgs. Not everything moves there, though:
     **Amended 2026-11-14:** it must not be wanted by `multi-user.target`, or it
     delays `graphical.target` (the laptop measures 6.3 s for today's unit). A
     timer (`OnBootSec=2min`) activates it instead (17.3).
-  - A stamp keyed on a hash of `preinstall.d` is written only on success, so
-    additions to the list still apply on later boots.
+  - A stamp keyed on a hash of both `preinstall.d` directories flatpak reads
+    (`/usr/share/flatpak` and `/etc/flatpak`) is written only on success, so
+    additions to either list still apply on later boots, and a matching stamp
+    exits before anything touches the network.
   - flatpak tracks its own preinstall state. Before trimming the list (D9),
     verify whether it uninstalls apps that are dropped from the list.
 - **App list:** today's 26-app list is re-audited against what is actually
@@ -821,6 +834,7 @@ manifest, and `90-cleanup.sh` fails the build on anything else.
   (for printer discovery; D2), fstrim.timer, fwupd-refresh.timer, tailscaled,
   nix-daemon (Plan A), nix.mount, bootc-fetch-apply-updates.timer (with the
   drop-in), neptuno-flatpak-preinstall, neptuno-flatpak-update.timer,
+  neptuno-mandb-update.timer,
   and `bootloader-update.service` (kept from the base preset and declared,
   so the shim on the EFI partition stays current for Secure Boot).
 - **Enable (user, global):**
@@ -828,12 +842,19 @@ manifest, and `90-cleanup.sh` fails the build on anything else.
   - gcr-ssh-agent.socket (not enabled by any preset)
   - oo7-daemon.service (pending S3; see 6.4)
   - udiskie
-  - neptuno-update-notify.path
+  - neptuno-update-notify.path and .timer, wanted by
+    `graphical-session.target` so they run only once the shell's notification
+    server is up
   - nx-notify.path and nx-notify.service (7.1)
 - **Wanted by niri.service:** triton.service.
 - **Disable:** see section 4 and 17.3. sshd stays disabled by default (D2).
 - **Timers added by section 17:** `neptuno-flatpak-preinstall.timer` (2 minutes
-  after boot) and `neptuno-appstream-refresh.timer` (weekly, AC only). Updates
+  after boot), `neptuno-flatpak-update.timer` (an hourly check; the update runs
+  when the last successful one is a day old, AC only, so a day skipped on
+  battery is caught up within an hour of plugging in) and
+  `neptuno-mandb-update.timer` (ten minutes after boot). `flatpak update` with
+  no refs also refreshes appstream, so the weekly `neptuno-appstream-refresh`
+  timer was dropped on 2026-12-05. Updates
   and Nix jobs get `Nice=19`, `IOSchedulingClass=idle`, `CPUWeight=20`
   drop-ins.
 - **Not shipped, by decision:** TLP, auto-cpufreq, power-profiles-daemon,
@@ -858,7 +879,7 @@ a sysusers `m` line instead.
 |---|---|
 | OS image | `bootc-fetch-apply-updates.timer`, which ships disabled, so we enable it. A drop-in clears `ExecStart=` and runs `bootc upgrade --quiet`. The drop-in is image-owned, in `/usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/`, not `/etc`. Upstream's `--apply` reboots; ours only stages. The staged deployment is finalised at the next shutdown, whenever the user chooses. |
 | Reboot prompt | A user `.path` unit watches `/run/ostree/staged-deployment`. `bootc status` needs root, so the user session can't poll it. To avoid a daily nag from daily builds, it notifies only when the booted image is more than 7 days older than the staged one, or when the staged build lists a security update. |
-| Stale-update warning | If no update has been staged successfully for 14 days, which happens when the daily build has been red, a notification says so. The laptop must never go stale silently. |
+| Stale-update warning | If the newest image on the machine, booted or staged, is 14 days old, which happens when the daily build has been red, a notification says so. The laptop must never go stale silently. |
 | Flatpaks | A system timer runs `flatpak update -y --noninteractive` daily with a randomized delay, only on AC power (`ConditionACPower=true`). |
 | nx | Host-tier packages follow the image: `nx-sync` re-resolves them when bootc stages an update, and `nx-refresh.timer` refreshes metadata daily. `nx-upgrade.timer` moves the tool tier to the current nixpkgs release weekly. `nx gc` (run by every sync) keeps what deployed images and rollback need. |
 | mise, firmware | Manual (`mise up`, `fwupdmgr update`), plus `fwupd-refresh.timer` for metadata |
@@ -1133,7 +1154,7 @@ show when the device appeared, not a cost):
 | Unit | Time | Fate in the new image |
 |---|---|---|
 | `flatpak-appstream-refresh.service` | 16.5 s | Off the boot path (17.3) |
-| `fedora-atomic-desktop-appstream-cache-refresh.service` | 12.7 s | Also enabled in `base-atomic`; disabled in removals.toml (the weekly timer replaces it) |
+| `fedora-atomic-desktop-appstream-cache-refresh.service` | 12.7 s | Also enabled in `base-atomic`; disabled in removals.toml (`neptuno-flatpak-update` refreshes appstream) |
 | `plymouth-quit-wait.service` | 11.2 s | Waited for GDM; see 17.3 on greetd |
 | `brew-update`, `brew-upgrade`, `brew-preinstall` (user) | 7.9 + 5.4 s, 12.5 s | Gone with brew |
 | `flatpak-preinstall.service` | 6.3 s | Moves to a timer (17.3) |
@@ -1262,7 +1283,8 @@ account for most of the 29.3 s.
 |---|---|---|
 | Disable `NetworkManager-wait-online.service` (add to the manifest's `disabled` list) | manifest | 4.2 s on the critical chain. Nothing in the plan needs the network up before the greeter. Units that need it order themselves after `network-online.target`, which then reaches quickly. |
 | Run `flatpak preinstall` from a timer, not from `multi-user.target` | `neptuno-flatpak-preinstall.timer` (`OnBootSec=2min`, retry on failure) replaces the `WantedBy=` on the service | A oneshot wanted by `multi-user.target` and ordered after `network-online.target` delays `graphical.target` (6.3 s today). This amends 7.2, which says only "runs after `network-online.target`". |
-| Do not enable `flatpak-appstream-refresh.service` at boot | disabled; a weekly timer `neptuno-appstream-refresh.timer` (AC only, `Nice=19`) | 16.5 s on the critical chain. Appstream metadata only matters when the owner opens an app store; Bazaar is optional and refreshes itself. |
+| Do not enable `flatpak-appstream-refresh.service` at boot | disabled; `neptuno-flatpak-update.service` refreshes appstream with its daily update (AC only, `Nice=19`) | 16.5 s on the critical chain. Appstream metadata only matters when the owner opens an app store; Bazaar is optional and refreshes itself. |
+| Do not rebuild the man index at boot | `fedora-atomic-desktop-mandb-update.service` disabled; `neptuno-mandb-update.timer` runs `mandb -q` ten minutes after boot (`Nice=19`, idle I/O) | 4-9 s before `graphical.target`. Man pages change only with a new deployment, so once per boot is enough. |
 | Disable `dnf-makecache.timer`, `raid-check.timer`, `rpm-ostree-countme.timer`, `unbound-anchor.timer`, `mdmonitor`, `lvm2-monitor` (already in 4), `fedora-third-party-refresh` (already in 4) | manifest `disabled` list | No dnf on the host, no RAID, no countme; each is wakeups or work with no benefit on this laptop. |
 | Keep `auditd`, `chronyd`, `systemd-oomd`, `uresourced`, `bluetooth`, `rtkit-daemon` | unchanged | Fedora defaults with a purpose. `uresourced` and `systemd-oomd` are the responsiveness mechanism (below). **Unverified:** that `uresourced` earns its 3.1 s; measure with it masked off the path in S6 (as a test only, no mask ships). |
 | Background jobs run low priority | drop-ins on `bootc-fetch-apply-updates.service`, `neptuno-flatpak-update.service`, `nx-upgrade.service` (its own unit), `neptuno-backup.service` | `Nice=19`, `IOSchedulingClass=idle`, `CPUWeight=20`. Flatpak, Nix and backup keep `ConditionACPower=true`; bootc's download does not, because a stale laptop is worse (section 10). |
@@ -1506,7 +1528,7 @@ class from DMS. The power half of "seamless" is nearly all in `tuned-ppd`, which
 | R2 | Nix on bootc with SELinux enforcing is unproven (S1) | Plan B (rootless) is verified. Decide after the spike. |
 | R3 | greetd, dux-greeter and oo7 PAM unlock (S2, S3). `pam_oo7` is already in greetd's PAM file; the open part is whether the daemon starts and unlocks under greetd. | VM spike before building the session |
 | R4 | oo7 is a 0.7 beta snapshot and the Secret Service depends on it. No gnome-keyring means no dual-owner conflict, but also no old, proven daemon behind it. | S3 covers the apps that matter. Fallback in 6.4. Never mask with `/dev/null`. |
-| R12 | Niri's stock `niri-portals.conf` in F45 still names gnome-keyring for Secret, and global shortcuts are not in any niri release (6.2) | `/etc` override until Fedora's niri catches up. The global-shortcut pieces ship now, so a Fedora niri update enables the feature without repo changes (D14). |
+| R12 | Niri's stock `niri-portals.conf` in F45 named only gnome-keyring for Secret (fixed in 26.04-3), and global shortcuts are not in any niri release (6.2) | The `/etc` override is gone now that Fedora's niri names oo7-portal first. The global-shortcut pieces ship now, so a Fedora niri update enables the feature without repo changes (D14). |
 | R5 | The laptop never checks signatures, so a compromised GHCR token or a bad push bypasses the CI gate | `packages: write` only in `build.yml`, with third-party actions pinned by SHA and never automerged. `neptuno verify` is available for a manual check. Revisit device enforcement when containers/image can match a Fulcio URI identity. |
 | R6 | cosign changes its signature format or its keyless defaults (bundle format, Rekor v2) and breaks the gate | Pin `cosign-installer` and the cosign version through Renovate, which never automerges them. `cosign verify` in the same run catches a mismatch before tagging. |
 | R7 | Daily unattended builds publish a broken `:latest` | Content tests plus the CI boot smoke test gate the tag. Updates only stage, dated tags enable rollback, and the stale-update warning covers a long red streak. |

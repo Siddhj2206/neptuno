@@ -20,7 +20,10 @@ DRACUT_NO_XATTR=1 dracut --reproducible --add ostree --no-hostonly \
 	--kver "${kver}" --force "${image}"
 chmod 0644 "${image}"
 
-if lsinitrd "${image}" | grep -Eq 'nouveau|firmware/nvidia'; then
+# Capture the listing first: a failing lsinitrd must fail the build, and
+# grep -q exiting early must not SIGPIPE lsinitrd under pipefail.
+contents="$(lsinitrd "${image}")"
+if grep -Eq 'nouveau|firmware/nvidia' <<<"${contents}"; then
 	echo "ERROR: the initramfs still carries NVIDIA drivers or firmware" >&2
 	exit 1
 fi
