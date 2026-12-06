@@ -14,7 +14,7 @@ COPY flatpaks /flatpaks
 FROM ghcr.io/siddhj2206/triton:latest@sha256:3257a1540bcc81d47eb16b964a00d7a64aae36202d83804ddbb728e85977b3d2 AS triton
 
 # Renovate keeps the digest current; the major is bumped by hand.
-FROM quay.io/fedora-ostree-desktops/base-atomic:45@sha256:31ad7f6b3b504c6219e7f6e8e94d1a510862a881416239fc40940c2fe29b582e
+FROM quay.io/fedora-ostree-desktops/base-atomic:45@sha256:e7f8e55eefc8374337de422059ecedb7c6c9124f5fed9f3e1dcefb9e40b5fe4c
 
 # Identity. CI passes IMAGE_NAME from the repository name, so a copy of this
 # repository publishes under its own name with a matching update reference.
