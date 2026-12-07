@@ -1,10 +1,10 @@
 export IMAGE_NAME := env("IMAGE_NAME", "neptuno")
 export IMAGE_VENDOR := env("IMAGE_VENDOR", env("GITHUB_REPOSITORY_OWNER", "siddhj2206"))
 export PODMAN := env("PODMAN", "podman")
-export bib_image := env("BIB_IMAGE", "ghcr.io/osbuild/bootc-image-builder:latest@sha256:c37c7c4dc15c3da98dd1a9e416c3ae9c9f6689e872023d433555de31556e6094")
+export bib_image := env("BIB_IMAGE", "ghcr.io/osbuild/bootc-image-builder:latest@sha256:e32bf363bf18754ebedd077680f9c9cc65d7f2e3f93d70fed79cbab3593f8b8f")
 export chunkah := env("CHUNKAH", "quay.io/coreos/chunkah:v0.7.1@sha256:71e593421c5de7dcc7c8c5c50e98d3bac572055a76f399f61a491d123c20a523")
 export bcvk_version := env("BCVK_VERSION", "0.22.0")
-export image_builder := env("IMAGE_BUILDER", "ghcr.io/osbuild/image-builder-cli:latest@sha256:9001c32779a0778c86e3bc01ed0a21b98575d79f2fc8fb0132a033993568bcd9")
+export image_builder := env("IMAGE_BUILDER", "ghcr.io/osbuild/image-builder-cli:latest@sha256:9dc78be72c51ab332f6cc9407246de3b7cbcc09f90ac4782a38c5a0a7ce72e60")
 export vm_ram := env("VM_RAM", "8192")
 export vm_cpus := env("VM_CPUS", "4")
 
