@@ -50,13 +50,14 @@ PY
 	[ ! -e "${REPO}/system_files/desktop/usr/etc" ]
 }
 
-@test "the skel niri config includes Triton's files, its base first and Settings last" {
+@test "the skel niri config includes image defaults first and Triton's four files last" {
 	config="${REPO}/system_files/desktop/etc/skel/.config/niri/config.kdl"
 	mapfile -t includes < <(sed -n 's/^include \(optional=true \)\?"\([^"]*\)"/\2/p' "${config}")
-	[ "${includes[0]}" = "triton/window-rules.kdl" ]
-	[ "${includes[1]}" = "triton/base.kdl" ]
-	[ "${includes[2]}" = "/usr/share/neptuno/niri/base.kdl" ]
-	[ "${includes[-1]}" = "triton/index.kdl" ]
+	[ "${includes[0]}" = "/usr/share/neptuno/niri/base.kdl" ]
+	[ "${includes[1]}" = "triton/theme.kdl" ]
+	[ "${includes[2]}" = "triton/binds.kdl" ]
+	[ "${includes[3]}" = "triton/window-rules.kdl" ]
+	[ "${includes[4]}" = "triton/settings.kdl" ]
 }
 
 @test "the greeter is Triton's, with a fallback greetd ships" {

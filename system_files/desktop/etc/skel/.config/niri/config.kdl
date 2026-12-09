@@ -1,9 +1,6 @@
-// Your niri config. Later wins: Triton's defaults (window management keys,
-// input, layout), then the image's, then your settings, then what you change
-// in Triton's Settings app, which comes last.
+// Your niri config. Later wins: the image's defaults, then your settings,
+// then Triton's files (theme, binds, window rules, settings) at the end.
 // `neptuno config-diff` shows how this file differs from a fresh one.
-include optional=true "triton/window-rules.kdl"
-include optional=true "triton/base.kdl"
 include "/usr/share/neptuno/niri/base.kdl"
 
 // --- your settings ---------------------------------------------------------
@@ -23,7 +20,9 @@ window-rule {
     geometry-corner-radius 0
 }
 
-// --- Triton's Settings (keep last) -------------------------------------------
-// Displays, keyboard, touchpad, layout, colours and the shell's shortcuts, as
-// changed in Triton's Settings. Triton writes the files in triton/ itself.
-include optional=true "triton/index.kdl"
+// --- Triton (keep last) ------------------------------------------------------
+// Theme, keybinds, window rules and Settings. Triton writes the files in triton/.
+include optional=true "triton/theme.kdl"
+include optional=true "triton/binds.kdl"
+include optional=true "triton/window-rules.kdl"
+include optional=true "triton/settings.kdl"

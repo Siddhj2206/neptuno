@@ -89,7 +89,8 @@ else
 	fail "triton does not run"
 fi
 for f in /etc/pam.d/triton-lock /usr/lib/systemd/user/triton.service \
-	/etc/skel/.config/niri/triton/binds.kdl /etc/skel/.config/niri/triton/base.kdl; do
+	/etc/skel/.config/niri/triton/theme.kdl /etc/skel/.config/niri/triton/binds.kdl \
+	/etc/skel/.config/niri/triton/window-rules.kdl /etc/skel/.config/niri/triton/settings.kdl; do
 	if [[ -e "${f}" ]]; then
 		pass "${f}"
 	else

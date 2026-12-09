@@ -54,8 +54,10 @@ echo "::group:: Triton's seed for new accounts"
 # The skel config.kdl is the image's and is kept; Qt's variable is already in
 # 90-neptuno-desktop.conf; the service is linked by the [[wants]] manifest.
 triton init --root / --no-service
+test -f /etc/skel/.config/niri/triton/theme.kdl
 test -f /etc/skel/.config/niri/triton/binds.kdl
-test -f /etc/skel/.config/niri/triton/base.kdl
+test -f /etc/skel/.config/niri/triton/window-rules.kdl
+test -f /etc/skel/.config/niri/triton/settings.kdl
 niri validate -c /etc/skel/.config/niri/config.kdl
 echo "::endgroup::"
 
