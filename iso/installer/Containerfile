@@ -6,7 +6,7 @@
 #
 # Adapted from osbuild's "Example Anaconda Installer Containerfile"
 # (osbuild.org/docs/developer-guide/projects/image-builder/advanced/bootc/isos).
-FROM quay.io/fedora/fedora-bootc:45@sha256:4596329e844352be6376d17e9e4b0d2935fac4375a6410610a1fc34418a60d31
+FROM quay.io/fedora/fedora-bootc:45@sha256:c1126914d97814366bc74b64dd10b919802887afa227df21647c17645e1157dd
 
 RUN dnf install -qy \
         anaconda \
