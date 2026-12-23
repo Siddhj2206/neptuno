@@ -23,7 +23,6 @@ packages = [
     "pam_oo7",
     "oo7-cli",
     "gcr",                           # gcr-ssh-agent.socket and the prompter
-    "gnome-control-center",          # GlobalShortcutsProvider for niri (6.2); launcher entry hidden
 
     # --- files, storage, thumbnails --------------------------------------------
     "nautilus",
@@ -81,12 +80,6 @@ system = [
 user = [
     "gcr-ssh-agent.socket",
     "oo7-daemon.service",            # pending S3: pam_oo7 auto_start may make this redundant
-]
-# Links a package ships in its own /usr/lib targets. They are listed so the
-# enablement audit accepts them; 40-services.sh leaves them alone. These only
-# activate inside gnome-session, which Neptuno never starts.
-static = [
-    "org.gnome.SettingsDaemon.XSettings.service",   # gnome-settings-daemon, via gnome-control-center
 ]
 
 # Units that start with the compositor rather than with every user session.

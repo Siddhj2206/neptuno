@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Desktop wiring that is a build step rather than a shipped file: greeter
-# checks, Triton's seed for new accounts, the hidden Settings entry, schemas
-# and the fingerprint PAM feature.
+# checks, Triton's seed for new accounts, schemas and the fingerprint PAM
+# feature.
 set -euo pipefail
 
 echo "::group:: Greeter"
@@ -32,16 +32,6 @@ command -v "${fallback}" >/dev/null || {
 	exit 1
 }
 systemctl set-default graphical.target
-echo "::endgroup::"
-
-echo "::group:: Hide the GNOME Settings launcher entry"
-# gnome-control-center is here only for niri global shortcuts (doc/product.md
-# 6.2). Most panels do nothing outside GNOME Shell, so keep it out of Triton's
-# launcher; `XDG_CURRENT_DESKTOP=gnome gnome-control-center` still runs it.
-settings_desktop=/usr/share/applications/org.gnome.Settings.desktop
-grep -q '^NoDisplay=true' "${settings_desktop}" ||
-	sed -i '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' "${settings_desktop}"
-grep -q '^NoDisplay=true' "${settings_desktop}"
 echo "::endgroup::"
 
 echo "::group:: Niri defaults template in the skel config"
