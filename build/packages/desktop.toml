@@ -61,7 +61,7 @@ packages = [
     "khal",                          # calendar CLI (pulls vdirsyncer)
 ]
 
-["copr:duxlabs/dux-repo"]
+["copr:scottames/ghostty"]
 packages = [
     "ghostty",
 ]
